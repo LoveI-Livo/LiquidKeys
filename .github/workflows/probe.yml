@@ -5,11 +5,15 @@ on:
     paths:
       - '.github/workflows/probe.yml'
 jobs:
-  probe:
-    runs-on: macos-14
+  intel15:
+    runs-on: macos-15-intel
     steps:
-      - name: hello
-        run: |
-          echo "runner is alive"
-          sw_vers
-          xcodebuild -version
+      - run: sw_vers && xcodebuild -version
+  intel13:
+    runs-on: macos-13
+    steps:
+      - run: sw_vers && xcodebuild -version
+  latest:
+    runs-on: macos-latest
+    steps:
+      - run: sw_vers
