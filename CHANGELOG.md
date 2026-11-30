@@ -4,6 +4,22 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.0.1] - 2026-12-01
+
+兼容性与安装修复版本。
+
+### 修复
+- **白图标**：补充 1024×1024 应用图标（液态玻璃键帽），安装后不再显示白色空白图标。
+- **安装失败 / 启动白屏**：移除 `com.apple.security.application-groups` 权限声明。免费 Apple ID 签名不支持该能力，此前会导致签名失败或启动即退出；现在无共享容器时自动回退到本地 `UserDefaults`，启动正常。
+- **启动白屏**：`UILaunchScreen` 指定深色背景色 `LaunchBackground`，冷启动不再闪白。
+
+### 变更
+- **最低系统要求 iOS 17.0 → iOS 16.0**。替换 iOS 17 专属 API：
+  - `ContentUnavailableView` → 自绘空状态视图
+  - `onChange(of:) { old, new in }` → 单参数 `onChange(of:) { new in }`
+  - `Animation.snappy` → `easeInOut`
+- **键盘内设置面板**：键盘工具栏新增齿轮按钮，可直接调整背景风格、模糊强度、按键圆角与高度、按键音、触感、表情快捷栏，不依赖主 App。
+
 ## [1.0.0] - 2026-11-30
 
 首个版本，iOS / Android 双端。

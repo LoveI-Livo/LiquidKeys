@@ -59,6 +59,20 @@ enum ReleaseHistory {
     static let all: [ModRelease] = [
 
         ModRelease(
+            version: "1.0.1",
+            date: "2026-12-01",
+            summary: "最低支持 iOS 16；修复白图标与安装后白屏；键盘内可直接改设置",
+            changes: [
+                "最低系统版本由 iOS 17.0 下调至 iOS 16.0：替换 iOS 17 专属 API（ContentUnavailableView、双参数 onChange、snappy 动画），iOS 16 设备可直接安装运行。",
+                "新增应用图标（1024×1024 液态玻璃键帽），修复安装后显示白色空白图标的问题。",
+                "移除 App Group 权限声明：免费 Apple ID 签名不再因缺少该能力导致安装失败；无共享容器时自动回退到本地存储，启动不会崩溃。",
+                "键盘内新增齿轮设置面板：背景风格、模糊强度、按键圆角与高度、按键音、触感、表情快捷栏，装好即可直接在键盘上调整。",
+                "启动屏指定深色背景（LaunchBackground），消除冷启动瞬间的白屏。",
+                "版本号 1.0.0 → 1.0.1，构建号 1 → 2。"
+            ]
+        ),
+
+        ModRelease(
             version: "1.0.0",
             date: "2026-11-30",
             summary: "首个版本：液态玻璃视觉、中文拼音、键盘内无跳转语音",

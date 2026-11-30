@@ -33,7 +33,7 @@ struct ReleaseHistoryView: View {
                 isCurrent: group.isCurrent,
                 compact: false
             ) {
-                withAnimation(.snappy(duration: 0.26)) {
+                withAnimation(.easeInOut(duration: 0.26)) {
                     openMajor = open ? nil : group.key
                     if !open { openMinor = nil; openRelease = nil }
                 }
@@ -65,7 +65,7 @@ struct ReleaseHistoryView: View {
                 isCurrent: group.isCurrent,
                 compact: true
             ) {
-                withAnimation(.snappy(duration: 0.26)) {
+                withAnimation(.easeInOut(duration: 0.26)) {
                     openMinor = open ? nil : group.key
                     openRelease = nil
                 }
@@ -92,7 +92,7 @@ struct ReleaseHistoryView: View {
         let isCurrent = release.version == ReleaseHistory.current.version
         return VStack(spacing: 0) {
             Button {
-                withAnimation(.snappy(duration: 0.26)) {
+                withAnimation(.easeInOut(duration: 0.26)) {
                     openRelease = open ? nil : release.version
                 }
             } label: {
@@ -279,7 +279,7 @@ struct UpdateCheckView: View {
 
                     Toggle("自动检查更新", isOn: $autoCheck)
                         .font(.system(size: 14))
-                        .onChange(of: autoCheck) { _, v in service.autoCheck = v }
+                        .onChange(of: autoCheck) { v in service.autoCheck = v }
 
                     Text("每次打开应用时检查新版本；下载与安装始终由你确认。iOS 安装包需自行签名，应用内不会静默安装。")
                         .font(.system(size: 12))

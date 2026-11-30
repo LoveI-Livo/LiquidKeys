@@ -2,6 +2,7 @@ import AVFoundation
 import OSLog
 import Speech
 import UIKit
+import SwiftUI
 
 private let log = Logger(subsystem: "com.liquidkeys.keyboard", category: "keyboard")
 
@@ -76,10 +77,6 @@ final class KeyboardViewController: UIInputViewController {
         if isDictating { stopDictation() }
     }
 
-    deinit {
-        MainActor.assumeIsolated { capture.tearDown() }
-    }
-
     // MARK: - 搭建视图
 
     private func setupHierarchy() {
@@ -114,6 +111,7 @@ final class KeyboardViewController: UIInputViewController {
         topBar.onMic = { [weak self] in self?.toggleDictation() }
         topBar.onFeedback = { [weak self] in self?.openFeedback() }
         topBar.onGlobe = { [weak self] in self?.advanceToNextInputMode() }
+        topBar.onSettings = { [weak self] in self?.openQuickSettings() }
         candidatesView.onPick = { [weak self] word in self?.commitCandidate(word) }
         candidatesView.onPickPinyin = { [weak self] text in self?.commitRaw(text) }
     }
@@ -304,6 +302,23 @@ final class KeyboardViewController: UIInputViewController {
             self?.textDocumentProxy.insertText(e)
         }
         present(sheet, animated: true)
+    }
+
+    // MARK: - 键盘内设置（不依赖 App Group）
+
+    private func openQuickSettings() {
+        let root = QuickSettingsView(config: config) { [weak self] updated in
+            guard let self else { return }
+            self.config = updated
+            self.renderAll()
+        }
+        let host = UIHostingController(rootView: root)
+        host.modalPresentationStyle = .pageSheet
+        if let sheet = host.sheetPresentationController {
+            sheet.detents = [.medium(), .large()]
+            sheet.prefersGrabberVisible = true
+        }
+        present(host, animated: true)
     }
 
     // MARK: - 反馈面板

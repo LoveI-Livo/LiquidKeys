@@ -198,15 +198,15 @@ struct SettingsView: View {
         }
         .navigationTitle("设置")
         .onAppear(perform: updateCache)
-        .onChange(of: config.backgroundStyle) { _, _ in persist() }
-        .onChange(of: config.tint) { _, _ in persist() }
-        .onChange(of: config.blurIntensity) { _, _ in persist() }
-        .onChange(of: config.cornerRadius) { _, _ in persist() }
-        .onChange(of: config.keyHeight) { _, _ in persist() }
-        .onChange(of: config.keyLiquid) { _, _ in persist() }
-        .onChange(of: config.showEmojiRow) { _, _ in persist() }
-        .onChange(of: config.keySound) { _, _ in persist() }
-        .onChange(of: config.haptic) { _, _ in persist() }
+        .onChange(of: config.backgroundStyle) { _ in persist() }
+        .onChange(of: config.tint) { _ in persist() }
+        .onChange(of: config.blurIntensity) { _ in persist() }
+        .onChange(of: config.cornerRadius) { _ in persist() }
+        .onChange(of: config.keyHeight) { _ in persist() }
+        .onChange(of: config.keyLiquid) { _ in persist() }
+        .onChange(of: config.showEmojiRow) { _ in persist() }
+        .onChange(of: config.keySound) { _ in persist() }
+        .onChange(of: config.haptic) { _ in persist() }
     }
 
     private func persist() { Theme.save(config) }
@@ -222,7 +222,19 @@ struct FeedbackListView: View {
         NavigationStack {
             List {
                 if items.isEmpty {
-                    ContentUnavailableView("暂无反馈", systemImage: "tray", description: Text("在键盘里点「反馈」提交你的第一条建议"))
+                    VStack(spacing: 10) {
+                        Image(systemName: "tray")
+                            .font(.system(size: 38))
+                            .foregroundStyle(.secondary)
+                        Text("暂无反馈").font(.headline)
+                        Text("在键盘里点「反馈」提交你的第一条建议")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 36)
+                    .listRowBackground(Color.clear)
                 } else {
                     ForEach(Array(items.enumerated()), id: \.offset) { pair in
                         let item = pair.element

@@ -198,6 +198,11 @@ private final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
     init(_ target: WebAudioCapture) { self.target = target }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        MainActor.assumeIsolated { target?.handle(message.body) }
+        // WKScriptMessageHandler 的回调固定在主线程；这里用 Task 回到主 actor，
+        // 避免依赖 iOS 17 才提供的 MainActor.assumeIsolated（项目最低支持 iOS 16）。
+        guard let target else { return }
+        Task { @MainActor in
+            target.handle(message.body)
+        }
     }
 }

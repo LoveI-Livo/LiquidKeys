@@ -6,11 +6,13 @@ final class TopBarView: UIView {
     var onMic: (() -> Void)?
     var onFeedback: (() -> Void)?
     var onGlobe: (() -> Void)?
+    var onSettings: (() -> Void)?
 
     private let glass = LiquidGlassView()
     private let micButton = UIButton(type: .system)
     private let feedbackButton = UIButton(type: .system)
     private let globeButton = UIButton(type: .system)
+    private let settingsButton = UIButton(type: .system)
     private let statusLabel = UILabel()
 
     override init(frame: CGRect) {
@@ -41,12 +43,16 @@ final class TopBarView: UIView {
         feedbackButton.tintColor = .secondaryLabel
         feedbackButton.addTarget(self, action: #selector(feedbackTapped), for: .touchUpInside)
 
+        settingsButton.setImage(UIImage(systemName: "gearshape.fill"), for: .normal)
+        settingsButton.tintColor = .secondaryLabel
+        settingsButton.addTarget(self, action: #selector(settingsTapped), for: .touchUpInside)
+
         statusLabel.font = .systemFont(ofSize: 12)
         statusLabel.textColor = .secondaryLabel
         statusLabel.textAlignment = .center
         statusLabel.isHidden = true
 
-        let stack = UIStackView(arrangedSubviews: [globeButton, statusLabel, micButton, feedbackButton])
+        let stack = UIStackView(arrangedSubviews: [globeButton, statusLabel, micButton, settingsButton, feedbackButton])
         stack.axis = .horizontal
         stack.alignment = .center
         stack.spacing = 10
@@ -59,6 +65,7 @@ final class TopBarView: UIView {
             stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
             globeButton.widthAnchor.constraint(equalToConstant: 26),
             micButton.widthAnchor.constraint(equalToConstant: 26),
+            settingsButton.widthAnchor.constraint(equalToConstant: 26),
             feedbackButton.widthAnchor.constraint(equalToConstant: 26),
         ])
         heightAnchor.constraint(equalToConstant: 34).isActive = true
@@ -70,6 +77,7 @@ final class TopBarView: UIView {
         micButton.setImage(UIImage(systemName: dictating ? "stop.circle.fill" : "mic.fill"), for: .normal)
         feedbackButton.tintColor = theme.tint.withAlphaComponent(0.9)
         globeButton.isHidden = false
+        settingsButton.tintColor = theme.tint.withAlphaComponent(0.9)
     }
 
     func setMicEnabled(_ enabled: Bool) { micButton.isEnabled = enabled }
@@ -81,6 +89,7 @@ final class TopBarView: UIView {
     @objc private func micTapped() { onMic?() }
     @objc private func feedbackTapped() { onFeedback?() }
     @objc private func globeTapped() { onGlobe?() }
+    @objc private func settingsTapped() { onSettings?() }
 }
 
 // MARK: - 候选栏（玻璃）
