@@ -1,8 +1,11 @@
 import Foundation
+#if canImport(UIKit)
+import UIKit
+#endif
 
 // MARK: - 语义化版本
 
-struct ReleaseVersion: Comparable, CustomStringConvertible {
+struct ReleaseVersion: Comparable, Hashable, CustomStringConvertible {
     let major: Int
     let minor: Int
     let patch: Int

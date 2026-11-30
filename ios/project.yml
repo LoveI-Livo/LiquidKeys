@@ -20,6 +20,7 @@ targets:
     type: application
     platform: iOS
     sources:
+      - path: Sources/Shared
       - path: Sources/LiquidKeysApp
       - path: Resources/Assets.xcassets
         optional: true
@@ -48,6 +49,7 @@ targets:
     type: app-extension
     platform: iOS
     sources:
+      - path: Sources/Shared
       - path: Sources/LiquidKeysKeyboard
     info:
       path: Resources/KeyboardInfo.plist
