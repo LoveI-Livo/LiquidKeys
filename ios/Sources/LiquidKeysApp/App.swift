@@ -124,14 +124,24 @@ struct OnboardingView: View {
     }
 
     private func refresh() {
-        micGranted = AVAudioApplication.shared.recordPermission == .granted
+        if #available(iOS 17.0, *) {
+            micGranted = AVAudioApplication.shared.recordPermission == .granted
+        } else {
+            micGranted = AVAudioSession.sharedInstance().recordPermission == .granted
+        }
         speechGranted = SFSpeechRecognizer.authorizationStatus() == .authorized
     }
 
     private func requestPermissions() {
         SFSpeechRecognizer.requestAuthorization { _ in }
-        AVAudioApplication.requestRecordPermission { _ in
-            DispatchQueue.main.async { refresh() }
+        if #available(iOS 17.0, *) {
+            AVAudioApplication.requestRecordPermission { _ in
+                DispatchQueue.main.async { refresh() }
+            }
+        } else {
+            AVAudioSession.sharedInstance().requestRecordPermission { _ in
+                DispatchQueue.main.async { refresh() }
+            }
         }
     }
 
