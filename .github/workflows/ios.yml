@@ -1,0 +1,59 @@
+name: Build iOS
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build (unsigned, for simulator arch - verifies compile)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project LiquidKeys.xcodeproj \
+            -scheme LiquidKeys \
+            -configuration Debug \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | xcpretty || xcodebuild \
+            -project LiquidKeys.xcodeproj \
+            -scheme LiquidKeys \
+            -configuration Debug \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package unsigned .ipa (app bundle)
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Debug-iphoneos/LiquidKeys.app Payload/ 2>/dev/null || true
+          if [ -d Payload/LiquidKeys.app ]; then
+            zip -r LiquidKeys-unsigned.ipa Payload
+          fi
+        continue-on-error: true
+
+      - name: Upload .ipa (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiquidKeys-ios-unsigned
+          path: ios/LiquidKeys-unsigned.ipa
+          if-no-files-found: warn

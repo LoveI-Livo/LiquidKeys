@@ -1,0 +1,250 @@
+import UIKit
+
+/// 全局主题：以「液态玻璃（Liquid Glass）」为统一视觉语言。
+/// iOS 17 没有原生 Liquid Glass 材质，这里用多层毛玻璃 + 渐变描边 + 高光模拟。
+/// 所有颜色、圆角、模糊强度都通过 Theme 集中管理，便于设置页实时调节。
+enum Theme {
+
+    // MARK: - 可配置项（由设置页持久化到 App Group UserDefaults）
+
+    struct Config {
+        var tint: UIColor = .systemBlue          // 强调色（候选词高亮、反馈按钮）
+        var blurIntensity: CGFloat = 0.86        // 玻璃模糊强度 0...1
+        var cornerRadius: CGFloat = 13           // 按键圆角
+        var keyLiquid: Bool = true               // 按键是否使用液态玻璃质感
+        var backgroundStyle: BackgroundStyle = .aurora
+        var keySound: Bool = true
+        var haptic: Bool = true
+        var showEmojiRow: Bool = true
+        var keyHeight: CGFloat = 46
+    }
+
+    enum BackgroundStyle: String, CaseIterable {
+        case aurora      // 极光渐变（默认）
+        case dusk        // 暮色
+        case mono        // 纯色玻璃
+        case custom      // 自定义（读取自定义色）
+
+        var title: String {
+            switch self {
+            case .aurora: return "极光"
+            case .dusk:   return "暮色"
+            case .mono:   return "纯色玻璃"
+            case .custom: return "自定义"
+            }
+        }
+    }
+
+    // MARK: - 共享存储（App 与键盘扩展通过 App Group 共享）
+
+    static let appGroup = "group.com.liquidkeys.keyboard"
+    static let suiteName = appGroup
+
+    static var store: UserDefaults {
+        UserDefaults(suiteName: suiteName) ?? .standard
+    }
+
+    static func load() -> Config {
+        let d = store
+        var c = Config()
+        if let tintData = d.data(forKey: "tint"), let color = try? NSKeyedUnarchiver.unarchivedObject(ofClass: UIColor.self, from: tintData) {
+            c.tint = color
+        }
+        if d.object(forKey: "blurIntensity") != nil { c.blurIntensity = CGFloat(d.double(forKey: "blurIntensity")) }
+        if d.object(forKey: "cornerRadius") != nil { c.cornerRadius = CGFloat(d.double(forKey: "cornerRadius")) }
+        if d.object(forKey: "keyLiquid") != nil { c.keyLiquid = d.bool(forKey: "keyLiquid") }
+        if let raw = d.string(forKey: "backgroundStyle"), let style = BackgroundStyle(rawValue: raw) { c.backgroundStyle = style }
+        if d.object(forKey: "keySound") != nil { c.keySound = d.bool(forKey: "keySound") }
+        if d.object(forKey: "haptic") != nil { c.haptic = d.bool(forKey: "haptic") }
+        if d.object(forKey: "showEmojiRow") != nil { c.showEmojiRow = d.bool(forKey: "showEmojiRow") }
+        if d.object(forKey: "keyHeight") != nil { c.keyHeight = CGFloat(d.double(forKey: "keyHeight")) }
+        return c
+    }
+
+    static func save(_ c: Config) {
+        let d = store
+        if let tintData = try? NSKeyedArchiver.archivedData(withRootObject: c.tint, requiringSecureCoding: false) {
+            d.set(tintData, forKey: "tint")
+        }
+        d.set(Double(c.blurIntensity), forKey: "blurIntensity")
+        d.set(Double(c.cornerRadius), forKey: "cornerRadius")
+        d.set(c.keyLiquid, forKey: "keyLiquid")
+        d.set(c.backgroundStyle.rawValue, forKey: "backgroundStyle")
+        d.set(c.keySound, forKey: "keySound")
+        d.set(c.haptic, forKey: "haptic")
+        d.set(c.showEmojiRow, forKey: "showEmojiRow")
+        d.set(Double(c.keyHeight), forKey: "keyHeight")
+    }
+
+    // MARK: - 颜色
+
+    /// 键盘背景的底层渐变（玻璃后面透出的颜色）
+    static func backdrop(for style: BackgroundStyle, traits: UITraitCollection) -> [CGColor] {
+        let dark = traits.userInterfaceStyle == .dark
+        switch style {
+        case .aurora:
+            return dark
+                ? [UIColor(red: 0.06, green: 0.09, blue: 0.18, alpha: 1).cgColor,
+                   UIColor(red: 0.10, green: 0.16, blue: 0.28, alpha: 1).cgColor,
+                   UIColor(red: 0.16, green: 0.12, blue: 0.30, alpha: 1).cgColor]
+                : [UIColor(red: 0.86, green: 0.92, blue: 1.00, alpha: 1).cgColor,
+                   UIColor(red: 0.92, green: 0.88, blue: 1.00, alpha: 1).cgColor,
+                   UIColor(red: 0.85, green: 0.96, blue: 1.00, alpha: 1).cgColor]
+        case .dusk:
+            return dark
+                ? [UIColor(red: 0.12, green: 0.07, blue: 0.14, alpha: 1).cgColor,
+                   UIColor(red: 0.24, green: 0.10, blue: 0.18, alpha: 1).cgColor]
+                : [UIColor(red: 1.00, green: 0.90, blue: 0.88, alpha: 1).cgColor,
+                   UIColor(red: 0.90, green: 0.86, blue: 0.98, alpha: 1).cgColor]
+        case .mono:
+            return dark
+                ? [UIColor(white: 0.10, alpha: 1).cgColor, UIColor(white: 0.16, alpha: 1).cgColor]
+                : [UIColor(white: 0.96, alpha: 1).cgColor, UIColor(white: 0.90, alpha: 1).cgColor]
+        case .custom:
+            let hex = store.string(forKey: "customColorHex") ?? "#5AC8FA"
+            let c = UIColor(hex: hex)
+            return [c.withAlphaComponent(0.35).cgColor, c.withAlphaComponent(0.15).cgColor]
+        }
+    }
+
+    /// 按键玻璃前景色
+    static func keyFill(for traits: UITraitCollection, liquid: Bool) -> UIColor {
+        let dark = traits.userInterfaceStyle == .dark
+        if dark {
+            return liquid ? UIColor(white: 1.0, alpha: 0.10) : UIColor(white: 0.22, alpha: 1)
+        } else {
+            return liquid ? UIColor(white: 1.0, alpha: 0.62) : UIColor(white: 0.99, alpha: 1)
+        }
+    }
+
+    /// 特殊键（功能键）稍深一点
+    static func specialKeyFill(for traits: UITraitCollection) -> UIColor {
+        let dark = traits.userInterfaceStyle == .dark
+        return dark ? UIColor(white: 1.0, alpha: 0.06) : UIColor(white: 0.90, alpha: 0.72)
+    }
+
+    /// 主文字色
+    static func primaryText(for traits: UITraitCollection) -> UIColor {
+        traits.userInterfaceStyle == .dark ? .white : UIColor(white: 0.08, alpha: 1)
+    }
+}
+
+// MARK: - 玻璃质感视图
+
+/// 液态玻璃面板：模糊 + 渐变描边 + 内高光，模拟 iOS 26 Liquid Glass 的层次。
+final class LiquidGlassView: UIView {
+
+    private let blur = UIVisualEffectView(effect: nil)
+    private let highlight = CAGradientLayer()
+    private let border = CAGradientLayer()
+    private let borderMask = CAShapeLayer()
+    private let tintLayer = UIView()
+
+    var cornerRadius: CGFloat = 13 { didSet { setNeedsLayout() } }
+    var blurIntensity: CGFloat = 0.86
+    var tintColorOverride: UIColor?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        commonInit()
+    }
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        commonInit()
+    }
+
+    private func commonInit() {
+        backgroundColor = .clear
+        isUserInteractionEnabled = true
+
+        blur.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(blur)
+        NSLayoutConstraint.activate([
+            blur.leadingAnchor.constraint(equalTo: leadingAnchor),
+            blur.trailingAnchor.constraint(equalTo: trailingAnchor),
+            blur.topAnchor.constraint(equalTo: topAnchor),
+            blur.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+
+        tintLayer.translatesAutoresizingMaskIntoConstraints = false
+        tintLayer.isUserInteractionEnabled = false
+        addSubview(tintLayer)
+        NSLayoutConstraint.activate([
+            tintLayer.leadingAnchor.constraint(equalTo: leadingAnchor),
+            tintLayer.trailingAnchor.constraint(equalTo: trailingAnchor),
+            tintLayer.topAnchor.constraint(equalTo: topAnchor),
+            tintLayer.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+
+        // 顶部内高光，制造玻璃厚度感
+        highlight.startPoint = CGPoint(x: 0.5, y: 0)
+        highlight.endPoint = CGPoint(x: 0.5, y: 0.6)
+        highlight.colors = [UIColor(white: 1, alpha: 0.35).cgColor,
+                            UIColor(white: 1, alpha: 0.0).cgColor]
+        layer.addSublayer(highlight)
+
+        // 渐变描边
+        border.startPoint = CGPoint(x: 0, y: 0)
+        border.endPoint = CGPoint(x: 1, y: 1)
+        border.colors = [UIColor(white: 1, alpha: 0.55).cgColor,
+                         UIColor(white: 1, alpha: 0.08).cgColor,
+                         UIColor(white: 1, alpha: 0.30).cgColor]
+        border.mask = borderMask
+        layer.addSublayer(border)
+    }
+
+    func apply(blurIntensity: CGFloat, tint: UIColor?, cornerRadius: CGFloat, traits: UITraitCollection) {
+        self.cornerRadius = cornerRadius
+        self.blurIntensity = blurIntensity
+        self.tintColorOverride = tint
+        let style: UIBlurEffect.Style = traits.userInterfaceStyle == .dark ? .systemUltraThinMaterialDark : .systemUltraThinMaterialLight
+        blur.effect = UIBlurEffect(style: style)
+        tintLayer.backgroundColor = Theme.keyFill(for: traits, liquid: true).withAlphaComponent(blurIntensity)
+        if let t = tint { tintLayer.backgroundColor = t.withAlphaComponent(0.28) }
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let r = cornerRadius
+        layer.cornerRadius = r
+        layer.cornerCurve = .continuous
+        blur.layer.cornerRadius = r
+        blur.layer.cornerCurve = .continuous
+        blur.clipsToBounds = true
+        tintLayer.layer.cornerRadius = r
+        tintLayer.layer.cornerCurve = .continuous
+        tintLayer.clipsToBounds = true
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let inset: CGFloat = 0.6
+        highlight.frame = CGRect(x: inset, y: inset, width: bounds.width - inset*2, height: bounds.height*0.55)
+        highlight.cornerRadius = r
+        border.frame = bounds
+        let path = UIBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerRadius: r)
+        borderMask.path = path.cgPath
+        borderMask.frame = bounds
+        borderMask.fillColor = UIColor.clear.cgColor
+        borderMask.strokeColor = UIColor.black.cgColor
+        borderMask.lineWidth = 1
+        CATransaction.commit()
+    }
+}
+
+// MARK: - UIColor 扩展
+
+extension UIColor {
+    convenience init(hex: String) {
+        var s = hex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if s.hasPrefix("#") { s.removeFirst() }
+        if s.count == 6 { s += "FF" }
+        var v: UInt64 = 0
+        Scanner(string: s).scanHexInt64(&v)
+        let r = CGFloat((v & 0xFF000000) >> 24) / 255
+        let g = CGFloat((v & 0x00FF0000) >> 16) / 255
+        let b = CGFloat((v & 0x0000FF00) >> 8) / 255
+        let a = CGFloat(v & 0x000000FF) / 255
+        self.init(red: r, green: g, blue: b, alpha: a)
+    }
+}

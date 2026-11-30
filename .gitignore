@@ -1,0 +1,23 @@
+# macOS / Xcode
+.DS_Store
+*.xcuserstate
+xcuserdata/
+build/
+DerivedData/
+
+# iOS (XcodeGen 生成)
+ios/LiquidKeys.xcodeproj/
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.iml
+.idea/
+
+# Keys
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
