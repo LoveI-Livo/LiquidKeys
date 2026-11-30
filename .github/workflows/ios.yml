@@ -8,52 +8,62 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
 
       - name: Install XcodeGen
         run: brew install xcodegen
 
       - name: Generate Xcode project
         working-directory: ios
-        run: xcodegen generate
+        run: |
+          xcodegen generate
+          xcodebuild -list -project LiquidKeys.xcodeproj
 
-      - name: Build (unsigned, for simulator arch - verifies compile)
+      - name: Build (unsigned)
         working-directory: ios
         run: |
+          set -o pipefail
           xcodebuild \
             -project LiquidKeys.xcodeproj \
             -scheme LiquidKeys \
-            -configuration Debug \
+            -configuration Release \
             -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build | xcpretty || xcodebuild \
-            -project LiquidKeys.xcodeproj \
-            -scheme LiquidKeys \
-            -configuration Debug \
-            -sdk iphoneos \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            build
+            build 2>&1 | tee build.log
 
-      - name: Package unsigned .ipa (app bundle)
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-log
+          path: ios/build.log
+          if-no-files-found: warn
+
+      - name: Package unsigned ipa
         working-directory: ios
         run: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -type d | head -1)
+          echo "APP=$APP"
+          test -n "$APP"
+          rm -rf Payload LiquidKeys-unsigned.ipa
           mkdir -p Payload
-          cp -R build/Build/Products/Debug-iphoneos/LiquidKeys.app Payload/ 2>/dev/null || true
-          if [ -d Payload/LiquidKeys.app ]; then
-            zip -r LiquidKeys-unsigned.ipa Payload
-          fi
-        continue-on-error: true
+          cp -R "$APP" Payload/
+          zip -qry LiquidKeys-unsigned.ipa Payload
+          ls -lh LiquidKeys-unsigned.ipa
 
-      - name: Upload .ipa (unsigned)
+      - name: Upload ipa
         uses: actions/upload-artifact@v4
         with:
           name: LiquidKeys-ios-unsigned
           path: ios/LiquidKeys-unsigned.ipa
-          if-no-files-found: warn
