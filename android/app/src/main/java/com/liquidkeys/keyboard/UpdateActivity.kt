@@ -168,7 +168,7 @@ class UpdateActivity : Activity() {
         val checkedAt = UpdateChecker.lastCheckedAt(this@UpdateActivity)
         if (checkedAt > 0) {
             addView(TextView(this@UpdateActivity).apply {
-                text = "上次检查：" + android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", checkedAt)
+                text = "上次检查：" + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(checkedAt))
                 textSize = 11f
                 setTextColor(textSecondary)
                 setPadding(0, dp(6), 0, 0)
@@ -177,79 +177,85 @@ class UpdateActivity : Activity() {
     }
 
     private fun statusCard(): View? {
-        available?.let { release ->
-            return card().apply {
-                addView(LinearLayout(this@UpdateActivity).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    addView(TextView(this@UpdateActivity).apply {
-                        text = "发现新版本 ${release.version}"
-                        textSize = 15f
-                        typeface = Typeface.DEFAULT_BOLD
-                        setTextColor(textPrimary)
-                    }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                    addView(TextView(this@UpdateActivity).apply {
-                        text = release.tag
-                        textSize = 11f
-                        setTextColor(textSecondary)
-                    })
-                })
+        val release = available
+        if (release != null) {
+            val c = card()
 
-                addView(TextView(this@UpdateActivity).apply {
-                    text = if (release.notes.isBlank()) "此版本未提供更新说明。" else release.notes
-                    textSize = 12f
-                    setTextColor(Color.parseColor("#4A4A4E"))
-                    setLineSpacing(dp(3).toFloat(), 1f)
-                    setPadding(0, dp(10), 0, 0)
-                })
+            val head = LinearLayout(this)
+            head.orientation = LinearLayout.HORIZONTAL
+            head.gravity = Gravity.CENTER_VERTICAL
+            head.addView(TextView(this).apply {
+                text = "发现新版本 ${release.version}"
+                textSize = 15f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(textPrimary)
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            head.addView(TextView(this).apply {
+                text = release.tag
+                textSize = 11f
+                setTextColor(textSecondary)
+            })
+            c.addView(head)
 
-                release.preferredAsset?.let { asset ->
-                    addView(TextView(this@UpdateActivity).apply {
-                        text = "安装包：${asset.name}（${formatSize(asset.size)}）"
-                        textSize = 11f
-                        setTextColor(textSecondary)
-                        setPadding(0, dp(8), 0, 0)
-                    })
-                    addView(TextView(this@UpdateActivity).apply {
-                        text = "下载 ${asset.name}"
-                        textSize = 14f
-                        gravity = Gravity.CENTER
-                        setTextColor(accent)
-                        setPadding(0, dp(10), 0, dp(10))
-                        background = GradientDrawable().apply {
-                            cornerRadius = dp(11).toFloat()
-                            setColor(Color.parseColor("#1A1664FF"))
-                        }
-                        setOnClickListener {
-                            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(asset.url))) }
-                                .onFailure { toast("无法打开下载链接，请检查网络后重试") }
-                        }
-                    }, margin(top = 10))
-                }
+            c.addView(TextView(this).apply {
+                text = if (release.notes.isBlank()) "此版本未提供更新说明。" else release.notes
+                textSize = 12f
+                setTextColor(Color.parseColor("#4A4A4E"))
+                setLineSpacing(dp(3).toFloat(), 1f)
+                setPadding(0, dp(10), 0, 0)
+            })
 
-                addView(TextView(this@UpdateActivity).apply {
-                    text = "查看版本与下载入口"
-                    textSize = 13f
-                    gravity = Gravity.CENTER
+            val asset = release.preferredAsset
+            if (asset != null) {
+                c.addView(TextView(this).apply {
+                    text = "安装包：${asset.name}（${formatSize(asset.size)}）"
+                    textSize = 11f
                     setTextColor(textSecondary)
-                    setPadding(0, dp(10), 0, 0)
-                    setOnClickListener {
-                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.page))) }
-                            .onFailure { toast("无法打开发布页") }
-                    }
+                    setPadding(0, dp(8), 0, 0)
                 })
+
+                c.addView(TextView(this).apply {
+                    text = "下载 ${asset.name}"
+                    textSize = 14f
+                    gravity = Gravity.CENTER
+                    setTextColor(accent)
+                    setPadding(0, dp(10), 0, dp(10))
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(11).toFloat()
+                        setColor(Color.parseColor("#1A1664FF"))
+                    }
+                    setOnClickListener {
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(asset.url))) }
+                            .onFailure { toast("无法打开下载链接，请检查网络后重试") }
+                    }
+                }, margin(top = 10))
             }
+
+            c.addView(TextView(this).apply {
+                text = "查看版本与下载入口"
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setTextColor(textSecondary)
+                setPadding(0, dp(10), 0, 0)
+                setOnClickListener {
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.page))) }
+                        .onFailure { toast("无法打开发布页") }
+                }
+            })
+
+            return c
         }
 
-        lastError?.let { reason ->
-            return card().apply {
-                addView(TextView(this@UpdateActivity).apply {
-                    text = "⚠ $reason"
-                    textSize = 12.5f
-                    setTextColor(Color.parseColor("#D25F00"))
-                    setLineSpacing(dp(2).toFloat(), 1f)
-                })
-            }
+        val error = lastError
+        if (error != null) {
+            val c = card()
+            c.addView(TextView(this).apply {
+                text = "⚠ $error"
+                textSize = 12.5f
+                setTextColor(Color.parseColor("#D25F00"))
+                setLineSpacing(dp(2).toFloat(), 1f)
+            })
+            return c
         }
 
         return null
