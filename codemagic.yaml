@@ -1,0 +1,50 @@
+workflows:
+  ios-unsigned:
+    name: LiquidKeys iOS（未签名 ipa）
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        XCODE_SCHEME: "LiquidKeys"
+    scripts:
+      - name: 安装 XcodeGen
+        script: |
+          brew install xcodegen
+
+      - name: 生成 Xcode 工程
+        script: |
+          cd ios
+          xcodegen generate
+
+      - name: 编译（不签名）
+        script: |
+          cd ios
+          xcodebuild \
+            -project LiquidKeys.xcodeproj \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: 打包未签名 ipa
+        script: |
+          cd ios
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/LiquidKeys.app Payload/
+          zip -r LiquidKeys-unsigned.ipa Payload
+          ls -lh LiquidKeys-unsigned.ipa
+
+    artifacts:
+      - ios/LiquidKeys-unsigned.ipa
+      - ios/build/Build/Products/Release-iphoneos/*.app
+
+    publishing:
+      email:
+        notify:
+          success: true
+          failure: true

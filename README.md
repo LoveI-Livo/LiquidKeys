@@ -110,7 +110,9 @@ Android 的 `InputMethodService` 可直接调用 `SpeechRecognizer` 录音，系
 
 **iOS 没有「下载即装」的安装包。** Apple 要求每个应用必须用开发者证书签名并与设备绑定，本项目作为个人开源项目无法提供通用签名。
 
-详细步骤见 **[docs/IPA-INSTALL.md](docs/IPA-INSTALL.md)**，简要如下：
+详细步骤见 **[docs/IPA-INSTALL.md](docs/IPA-INSTALL.md)**；若 GitHub Actions 的 iOS 构建一直失败，见 **[docs/IOS-BUILD-TROUBLESHOOTING.md](docs/IOS-BUILD-TROUBLESHOOTING.md)**（通常是账号未绑定付款方式导致 macOS runner 无法调度，不是代码问题）；也可用根目录 `codemagic.yaml` 在 Codemagic 上云端构建。
+
+简要对比：
 
 | 路线 | 需要 | 成本 | 有效期 |
 |------|------|------|--------|
