@@ -34,7 +34,7 @@ struct RootView: View {
                 .tabItem { Label("关于", systemImage: "info.circle") }
                 .tag(3)
         }
-        .tint(Theme.load().tint)
+        .tint(Color(uiColor: Theme.load().tint))
         .sheet(isPresented: $showReleaseNotes) {
             ReleaseNotesSheet(release: ReleaseHistory.current, isAutomatic: true) {
                 updates.markReleaseNotesSeen(ReleaseHistory.current.version)
@@ -111,7 +111,7 @@ struct OnboardingView: View {
                 Text("\(index)")
                     .font(.headline).foregroundStyle(.white)
                     .frame(width: 30, height: 30)
-                    .background(Circle().fill(Theme.load().tint))
+                    .background(Circle().fill(Color(uiColor: Theme.load().tint)))
                 Text(title).font(.headline)
             }
             Text(detail).font(.subheadline).foregroundStyle(.secondary)
@@ -271,7 +271,7 @@ struct AboutView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     Image(systemName: "keyboard.badge.ellipsis")
-                        .font(.system(size: 60)).foregroundStyle(Theme.load().tint)
+                        .font(.system(size: 60)).foregroundStyle(Color(uiColor: Theme.load().tint))
                         .padding(.top, 28)
                     Text("LiquidKeys").font(.largeTitle.bold())
                     Text("版本 \(version)")
@@ -345,7 +345,7 @@ struct AboutView: View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(.system(size: 18))
-                .foregroundStyle(Theme.load().tint)
+                .foregroundStyle(Color(uiColor: Theme.load().tint))
                 .frame(width: 26)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)

@@ -110,7 +110,7 @@ struct ReleaseHistoryView: View {
                                     .font(.system(size: 10))
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
-                                    .background(Capsule().fill(Theme.load().tint.opacity(0.14)))
+                                    .background(Capsule().fill(Color(uiColor: Theme.load().tint).opacity(0.14)))
                                     .foregroundStyle(Color(uiColor: Theme.load().tint))
                             }
                         }
@@ -175,7 +175,7 @@ struct ReleaseHistoryView: View {
                                 .font(.system(size: 10))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
-                                .background(Capsule().fill(Theme.load().tint.opacity(0.14)))
+                                .background(Capsule().fill(Color(uiColor: Theme.load().tint).opacity(0.14)))
                                 .foregroundStyle(Color(uiColor: Theme.load().tint))
                         }
                     }
