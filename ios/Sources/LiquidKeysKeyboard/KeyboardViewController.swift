@@ -343,6 +343,16 @@ final class KeyboardViewController: UIInputViewController {
         capture.attach(to: view)
     }
 
+    /// 麦克风是否已授权。
+    /// iOS 17 起键盘扩展内可用 `AVAudioApplication` 查询；iOS 16 及更早没有扩展可用的查询接口，
+    /// 这里乐观放行，由 WebKit 采集时真正触发系统权限流程。
+    private var micPermissionGranted: Bool {
+        if #available(iOS 17.0, *) {
+            return AVAudioApplication.shared.recordPermission == .granted
+        }
+        return true
+    }
+
     private func toggleDictation() {
         isDictating ? stopDictation() : startDictation()
     }
@@ -352,7 +362,7 @@ final class KeyboardViewController: UIInputViewController {
             topBar.setDictationStatus("请在设置中开启「允许完全访问」")
             return
         }
-        guard AVAudioApplication.shared.recordPermission == .granted else {
+        guard micPermissionGranted else {
             topBar.setDictationStatus("请先在主 App 授权麦克风")
             return
         }
