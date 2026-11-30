@@ -41,7 +41,7 @@ LiquidKeys 是一个实验性、可自用的第三方输入法工程，包含两
 
 ## 核心特性
 
-- **液态玻璃视觉体系**：多层毛玻璃 + 渐变描边 + 顶部内高光，模拟 iOS 26 Liquid Glass 的层次感；iOS 17 上用 `UIBlurEffect` 近似实现。
+- **液态玻璃视觉体系**：多层毛玻璃 + 渐变描边 + 顶部内高光，模拟 iOS 26 Liquid Glass 的层次感；iOS 16 起用 `UIBlurEffect` 近似实现。
 - **中文拼音输入**：内置离线常用词库，全拼联想 + 首字母联想，候选栏实时出词。
 - **无跳转语音输入**：iOS 通过键盘内隐藏 `WKWebView` 让 WebKit 进程采集麦克风；Android 直接使用系统 `SpeechRecognizer`，二者均**无需跳转到主 App**。
 - **可自定义**：背景风格（极光/暮色/纯色/自定义）、强调色、玻璃模糊强度、按键圆角/高度、按键音、触感反馈、深色模式。
@@ -78,7 +78,7 @@ Android 的 `InputMethodService` 可直接调用 `SpeechRecognizer` 录音，系
 
 ## 版本
 
-当前版本：**1.0.0**（版本号见根目录 [`VERSION`](VERSION) 文件；更新记录见 [`CHANGELOG.md`](CHANGELOG.md)）
+当前版本：**1.0.1**（版本号见根目录 [`VERSION`](VERSION) 文件；更新记录见 [`CHANGELOG.md`](CHANGELOG.md)）
 
 > 版本号在以下位置保持一致，发布新版本时请同步修改：
 > - `VERSION`（根目录）
@@ -88,20 +88,20 @@ Android 的 `InputMethodService` 可直接调用 `SpeechRecognizer` 录音，系
 
 ## 下载与安装
 
-所有产物都在 [Releases v1.0.0](https://github.com/LoveI-Livo/LiquidKeys/releases/tag/v1.0.0)：
+所有产物都在 [Releases v1.0.1](https://github.com/LoveI-Livo/LiquidKeys/releases/tag/v1.0.1)：
 
 | 文件 | 说明 | 能否直接安装 |
 |------|------|--------------|
-| `LiquidKeys-v1.0.0-android-release.apk` | Android 正式包（4.6 MB，自签名） | ✅ 下载即可装 |
-| `LiquidKeys-v1.0.0-android-debug.apk` | Android 调试包 | ✅ 可装 |
-| `LiquidKeys-v1.0.0-ios-unsigned.ipa` | **iOS 未签名包**（376 KB，arm64，含键盘扩展） | ⚠️ 需自签后安装 |
-| `LiquidKeys-v1.0.0-source.zip` | **全量源码**（iOS + Android + 文档） | — |
-| `LiquidKeys-v1.0.0-ios-source.zip` | **iOS 源码单独包** | — |
-| `LiquidKeys-v1.0.0-android-source.zip` | **Android 源码单独包** | — |
+| `LiquidKeys-v1.0.1-android-release.apk` | Android 正式包（4.6 MB，自签名） | ✅ 下载即可装 |
+| `LiquidKeys-v1.0.1-android-debug.apk` | Android 调试包 | ✅ 可装 |
+| `LiquidKeys-v1.0.1-ios-unsigned.ipa` | **iOS 未签名包**（3.8 MB，arm64，含键盘扩展与图标） | ⚠️ 需自签后安装 |
+| `LiquidKeys-v1.0.1-source.zip` | **全量源码**（iOS + Android + 文档） | — |
+| `LiquidKeys-v1.0.1-ios-source.zip` | **iOS 源码单独包** | — |
+| `LiquidKeys-v1.0.1-android-source.zip` | **Android 源码单独包** | — |
 
 ### Android 安装
 
-1. 下载 [`LiquidKeys-v1.0.0-android-release.apk`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.0.0/LiquidKeys-v1.0.0-android-release.apk)。
+1. 下载 [`LiquidKeys-v1.0.1-android-release.apk`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.0.1/LiquidKeys-v1.0.1-android-release.apk)。
 2. 安装后打开 **LiquidKeys** App，按引导依次：授予麦克风权限 → 在系统设置中启用输入法 → 切换输入法。
 3. 在任意输入框中切换到 LiquidKeys 即可使用。
 
@@ -111,7 +111,7 @@ Android 的 `InputMethodService` 可直接调用 `SpeechRecognizer` 录音，系
 
 **iOS 没有「下载即装」的安装包。** Apple 要求每个应用必须用开发者证书签名并与设备绑定，本项目作为个人开源项目无法提供通用签名。
 
-仓库已提供由 GitHub Actions 在 macOS 上真实编译产出的未签名包 [`LiquidKeys-v1.0.0-ios-unsigned.ipa`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.0.0/LiquidKeys-v1.0.0-ios-unsigned.ipa)（arm64，主 App + 键盘扩展，最低 iOS 17.0）。你只需用自己的 Apple ID 给它签一次名，即可装上 iPhone。
+仓库已提供由 GitHub Actions 在 macOS 上真实编译产出的未签名包 [`LiquidKeys-v1.0.1-ios-unsigned.ipa`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.0.1/LiquidKeys-v1.0.1-ios-unsigned.ipa)（arm64，主 App + 键盘扩展，最低 iOS 16.0）。你只需用自己的 Apple ID 给它签一次名，即可装上 iPhone。
 
 详细步骤见 **[docs/IPA-INSTALL.md](docs/IPA-INSTALL.md)**；构建环境问题见 **[docs/IOS-BUILD-TROUBLESHOOTING.md](docs/IOS-BUILD-TROUBLESHOOTING.md)**；也可用根目录 `codemagic.yaml` 在 Codemagic 上云端构建。
 
@@ -228,4 +228,4 @@ LiquidKeys/
 
 ---
 
-<p align="center"><sub>LiquidKeys · 液态玻璃输入法 · v1.0.0</sub></p>
+<p align="center"><sub>LiquidKeys · 液态玻璃输入法 · v1.0.1</sub></p>

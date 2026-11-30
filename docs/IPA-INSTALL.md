@@ -1,6 +1,6 @@
 # iOS 安装指南 · 如何把 LiquidKeys 装到 iPhone
 
-> 适用版本：LiquidKeys v1.0.0　目标系统：iOS 17 及以上
+> 适用版本：LiquidKeys v1.0.1　目标系统：iOS 16 及以上
 > 最后更新：2026-11-30
 
 ---
@@ -19,7 +19,7 @@
 
 | 产物 | 说明 | 能不能直接装 |
 |------|------|--------------|
-| [`LiquidKeys-v1.0.0-ios-unsigned.ipa`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.0.0/LiquidKeys-v1.0.0-ios-unsigned.ipa) | GitHub Actions 在 macos-15-intel 上**真实编译产出**，376 KB，arm64，含键盘扩展 | ❌ 需自己签名后才能装 |
+| [`LiquidKeys-v1.0.1-ios-unsigned.ipa`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.0.1/LiquidKeys-v1.0.1-ios-unsigned.ipa) | GitHub Actions 在 macos-15-intel 上**真实编译产出**，3.8 MB，arm64，含键盘扩展与图标 | ❌ 需自己签名后才能装 |
 | 完整 iOS 源码 | `ios/` 目录，Swift + XcodeGen 工程 | ❌ 需自己编译签名 |
 | 源码压缩包 | Release 里的 `*-ios-source.zip` | ❌ 同上 |
 
@@ -132,11 +132,11 @@
 
 ---
 
-## 关于 iOS 17 的特殊说明
+## 关于 iOS 16 / 17 的说明
 
 | 事项 | 说明 |
 |------|------|
-| TrollStore 永久安装 | **不支持**。TrollStore 依赖 CoreTrust 漏洞，仅覆盖 iOS 14.0–16.6.1 及部分 17.0 beta，**iOS 17 正式版无法使用**。别信"iOS 17 免签安装"的教程。 |
+| TrollStore 永久安装 | **iOS 16.0–16.6.1 可用**（需对应 TrollStore 版本）；iOS 17 正式版**不支持**，别信"iOS 17 免签安装"教程。 |
 | 企业证书 | 市面上卖的"企业签"随时被封，且属于滥用企业开发者计划，账号会被 Apple 封禁。不建议。 |
 | 越狱 | iOS 17 越狱工具不成熟，且越狱后银行类 App 会拒运行。不建议。 |
 | 描述文件安装 | 只能装配置描述文件，装不了 App。所谓"描述文件装 App"是骗局。 |
