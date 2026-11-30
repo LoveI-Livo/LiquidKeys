@@ -19,9 +19,11 @@
 
 | 产物 | 说明 | 能不能直接装 |
 |------|------|--------------|
+| [`LiquidKeys-v1.0.0-ios-unsigned.ipa`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.0.0/LiquidKeys-v1.0.0-ios-unsigned.ipa) | GitHub Actions 在 macos-15-intel 上**真实编译产出**，376 KB，arm64，含键盘扩展 | ❌ 需自己签名后才能装 |
 | 完整 iOS 源码 | `ios/` 目录，Swift + XcodeGen 工程 | ❌ 需自己编译签名 |
-| 未签名 .ipa（CI 构建） | 编译产物，未签名 | ❌ 需自己签名后才能装 |
 | 源码压缩包 | Release 里的 `*-ios-source.zip` | ❌ 同上 |
+
+> 也就是说：**你不用自己编译**，直接下上面那个 ipa，用自己的 Apple ID 签一次名即可（路线 B，Windows 电脑就能做）。
 
 **要装到你的 iPhone，必须走下面三条路之一。**
 

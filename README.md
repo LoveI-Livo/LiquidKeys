@@ -94,6 +94,7 @@ Android 的 `InputMethodService` 可直接调用 `SpeechRecognizer` 录音，系
 |------|------|--------------|
 | `LiquidKeys-v1.0.0-android-release.apk` | Android 正式包（4.6 MB，自签名） | ✅ 下载即可装 |
 | `LiquidKeys-v1.0.0-android-debug.apk` | Android 调试包 | ✅ 可装 |
+| `LiquidKeys-v1.0.0-ios-unsigned.ipa` | **iOS 未签名包**（376 KB，arm64，含键盘扩展） | ⚠️ 需自签后安装 |
 | `LiquidKeys-v1.0.0-source.zip` | **全量源码**（iOS + Android + 文档） | — |
 | `LiquidKeys-v1.0.0-ios-source.zip` | **iOS 源码单独包** | — |
 | `LiquidKeys-v1.0.0-android-source.zip` | **Android 源码单独包** | — |
@@ -110,7 +111,9 @@ Android 的 `InputMethodService` 可直接调用 `SpeechRecognizer` 录音，系
 
 **iOS 没有「下载即装」的安装包。** Apple 要求每个应用必须用开发者证书签名并与设备绑定，本项目作为个人开源项目无法提供通用签名。
 
-详细步骤见 **[docs/IPA-INSTALL.md](docs/IPA-INSTALL.md)**；若 GitHub Actions 的 iOS 构建一直失败，见 **[docs/IOS-BUILD-TROUBLESHOOTING.md](docs/IOS-BUILD-TROUBLESHOOTING.md)**（通常是账号未绑定付款方式导致 macOS runner 无法调度，不是代码问题）；也可用根目录 `codemagic.yaml` 在 Codemagic 上云端构建。
+仓库已提供由 GitHub Actions 在 macOS 上真实编译产出的未签名包 [`LiquidKeys-v1.0.0-ios-unsigned.ipa`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.0.0/LiquidKeys-v1.0.0-ios-unsigned.ipa)（arm64，主 App + 键盘扩展，最低 iOS 17.0）。你只需用自己的 Apple ID 给它签一次名，即可装上 iPhone。
+
+详细步骤见 **[docs/IPA-INSTALL.md](docs/IPA-INSTALL.md)**；构建环境问题见 **[docs/IOS-BUILD-TROUBLESHOOTING.md](docs/IOS-BUILD-TROUBLESHOOTING.md)**；也可用根目录 `codemagic.yaml` 在 Codemagic 上云端构建。
 
 简要对比：
 
@@ -155,7 +158,9 @@ open LiquidKeys.xcodeproj
 # 在 Xcode 中设置你的 DEVELOPMENT_TEAM 与 Bundle Identifier，连接真机运行
 ```
 
-或使用 GitHub Actions：推送 tag 或手动触发 `Actions → Build iOS → Run workflow`。
+或使用 GitHub Actions：推送 tag 或手动触发 `Actions → Build iOS → Run workflow`，产物为未签名 `.ipa`（Artifacts 中下载）。
+
+> CI 使用 `runs-on: macos-15-intel`。`macos-14` / `macos-15` / `macos-latest` 在部分账号下会指向 arm64 机器并直接报 `The configuration 'macos-14-arm64-us-default' is not supported`，job 表现为 1–3 秒 `cancelled`、runner 为空——这不是代码问题，换 Intel 标签即可正常调度。
 
 ## 目录结构
 
