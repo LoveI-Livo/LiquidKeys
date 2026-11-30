@@ -16,7 +16,7 @@ struct LiquidKeysApp: App {
 
 struct RootView: View {
     @State private var selection = 0
-    @StateObject private var updates = UpdateService.shared
+    @ObservedObject private var updates = UpdateService.shared
     @State private var showReleaseNotes = false
 
     var body: some View {
@@ -224,7 +224,8 @@ struct FeedbackListView: View {
                 if items.isEmpty {
                     ContentUnavailableView("暂无反馈", systemImage: "tray", description: Text("在键盘里点「反馈」提交你的第一条建议"))
                 } else {
-                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    ForEach(Array(items.enumerated()), id: \.offset) { pair in
+                        let item = pair.element
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 Text(item.type).font(.subheadline).bold()
@@ -259,7 +260,7 @@ struct FeedbackListView: View {
 // MARK: - 关于
 
 struct AboutView: View {
-    @StateObject private var updates = UpdateService.shared
+    @ObservedObject private var updates = UpdateService.shared
 
     private var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"

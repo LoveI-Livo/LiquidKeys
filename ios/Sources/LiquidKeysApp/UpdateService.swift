@@ -75,7 +75,6 @@ struct RemoteRelease: Identifiable, Hashable {
 
 // MARK: - 检测更新
 
-@MainActor
 final class UpdateService: ObservableObject {
 
     enum Status: Equatable {
@@ -122,6 +121,7 @@ final class UpdateService: ObservableObject {
     }
 
     /// 检查更新。已是最新时 status = .upToDate，有新版本时 status = .available(版本号)
+    @MainActor
     func check() async {
         guard status != .checking else { return }
         status = .checking
@@ -160,6 +160,7 @@ final class UpdateService: ObservableObject {
     }
 
     /// 打开 Release 页面（未签名 iOS 包需自行签名安装，故跳转说明页而非直接安装）
+    @MainActor
     func openReleasePage() {
         let url = latest?.page ?? URL(string: "https://github.com/\(repository)/releases")!
         #if canImport(UIKit)

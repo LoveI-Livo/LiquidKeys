@@ -135,7 +135,8 @@ struct ReleaseHistoryView: View {
             if open {
                 VStack(alignment: .leading, spacing: 8) {
                     Divider().opacity(0.4)
-                    ForEach(Array(release.changes.enumerated()), id: \.offset) { _, change in
+                    ForEach(Array(release.changes.enumerated()), id: \.offset) { pair in
+                        let change = pair.element
                         HStack(alignment: .top, spacing: 8) {
                             Text("•")
                                 .font(.system(size: 13))
@@ -215,7 +216,7 @@ extension View {
 // MARK: - 检测更新
 
 struct UpdateCheckView: View {
-    @StateObject private var service = UpdateService.shared
+    @ObservedObject private var service = UpdateService.shared
     @State private var autoCheck = UpdateService.shared.autoCheck
 
     private var installedText: String {
@@ -475,7 +476,8 @@ struct ReleaseNotesSheet: View {
                     Divider()
 
                     VStack(alignment: .leading, spacing: 10) {
-                        ForEach(Array(release.changes.enumerated()), id: \.offset) { _, change in
+                        ForEach(Array(release.changes.enumerated()), id: \.offset) { pair in
+                        let change = pair.element
                             HStack(alignment: .top, spacing: 9) {
                                 Text("•")
                                     .font(.system(size: 14, weight: .bold))
@@ -600,11 +602,14 @@ struct DisclaimerView: View {
                 .padding(16)
                 .glassPanel()
 
-                ForEach(Array(DisclaimerText.sections.enumerated()), id: \.offset) { index, section in
+                ForEach(Array(DisclaimerText.sections.enumerated()), id: \.offset) { pair in
+                    let index = pair.offset
+                    let section = pair.element
                     VStack(alignment: .leading, spacing: 9) {
                         Text("\(index + 1). \(section.0)")
                             .font(.system(size: 14, weight: .bold))
-                        ForEach(Array(section.1.enumerated()), id: \.offset) { _, line in
+                        ForEach(Array(section.1.enumerated()), id: \.offset) { linePair in
+                                let line = linePair.element
                             HStack(alignment: .top, spacing: 8) {
                                 Text("•")
                                     .font(.system(size: 12))
