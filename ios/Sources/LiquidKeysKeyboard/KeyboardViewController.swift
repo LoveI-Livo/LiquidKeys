@@ -43,6 +43,11 @@ final class KeyboardViewController: UIInputViewController {
 
     private var keyHeightConstraint: NSLayoutConstraint?
 
+    /// 当前是否横屏（键盘高度需要压缩，避免遮挡输入区）
+    private var isLandscape: Bool {
+        view.bounds.width > view.bounds.height
+    }
+
     // MARK: - 生命周期
 
     override func viewDidLoad() {
