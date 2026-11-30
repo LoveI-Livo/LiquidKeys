@@ -88,25 +88,48 @@ Android 的 `InputMethodService` 可直接调用 `SpeechRecognizer` 录音，系
 
 ## 下载与安装
 
+所有产物都在 [Releases v1.0.0](https://github.com/LoveI-Livo/LiquidKeys/releases/tag/v1.0.0)：
+
+| 文件 | 说明 | 能否直接安装 |
+|------|------|--------------|
+| `LiquidKeys-v1.0.0-android-release.apk` | Android 正式包（4.6 MB，自签名） | ✅ 下载即可装 |
+| `LiquidKeys-v1.0.0-android-debug.apk` | Android 调试包 | ✅ 可装 |
+| `LiquidKeys-v1.0.0-source.zip` | **全量源码**（iOS + Android + 文档） | — |
+| `LiquidKeys-v1.0.0-ios-source.zip` | **iOS 源码单独包** | — |
+| `LiquidKeys-v1.0.0-android-source.zip` | **Android 源码单独包** | — |
+
 ### Android 安装
 
-1. 下载 `LiquidKeys-v1.0.0-android-release.apk`。
+1. 下载 [`LiquidKeys-v1.0.0-android-release.apk`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.0.0/LiquidKeys-v1.0.0-android-release.apk)。
 2. 安装后打开 **LiquidKeys** App，按引导依次：授予麦克风权限 → 在系统设置中启用输入法 → 切换输入法。
 3. 在任意输入框中切换到 LiquidKeys 即可使用。
 
-> 本 APK 使用 **debug 签名**（便于自用直接安装）。如需正式发布，请用你自己的 keystore 签名。
+> APK 使用项目自签名密钥签名，未经应用商店审核。安装前请确认来源为本仓库 Release。
 
-### iOS 安装
+### iOS 安装（务必先读）
 
-iOS 输入法**必须用 Mac + Xcode 编译并签名**才能装到真机（Windows/Linux 无法完成最后一步）。三种方式：
+**iOS 没有「下载即装」的安装包。** Apple 要求每个应用必须用开发者证书签名并与设备绑定，本项目作为个人开源项目无法提供通用签名。
 
-1. **免费签名（自用，7 天有效期）**：用免费 Apple ID 在 Xcode 中打开工程，选择你的开发团队，连真机运行安装。
-2. **付费开发者账号（688 元/年，1 年有效期）**：同上，签名有效期更长。
-3. **GitHub Actions 云编译（无需本地 Mac）**：本仓库已配置 `.github/workflows/ios.yml`，在 macOS runner 上编译。但**装到真机仍需签名**——可在 CI 中做 ad-hoc 签名，或产出未签名 `.ipa` 后用 AltStore / Sideloadly 侧载。
+详细步骤见 **[docs/IPA-INSTALL.md](docs/IPA-INSTALL.md)**，简要如下：
 
-编译安装步骤见 [构建](#构建)。
+| 路线 | 需要 | 成本 | 有效期 |
+|------|------|------|--------|
+| A. Mac + Xcode 自编译 | Mac、数据线、免费 Apple ID | 0 元 | 7 天，到期重签 |
+| B. Windows + Sideloadly / AltStore | Windows、数据线、免费 Apple ID、未签名 ipa | 0 元 | 7 天（App Group 可能失效） |
+| C. 付费开发者账号 | Apple Developer Program | 688 元/年 | 1 年 |
+
+> iOS 17 无法使用 TrollStore 永久安装（仅支持 14.0–16.6.1 及部分 17.0 beta）。市面上「免签安装」「描述文件装 App」均为骗局或不稳定方案。
 
 安装后在 **设置 → 通用 → 键盘 → 键盘** 中添加 LiquidKeys，并开启「允许完全访问」。
+
+## 版本更新记录与检测更新
+
+应用内提供完整的更新展示，结构与仓库发布记录一致：
+
+- **关于页 → 版本更新记录**：按 **大版本 → 次版本 → 补丁版本** 三层折叠，当前版本带「当前」标记，展开可看逐条变更。
+- **关于页 → 检测更新**：读取本仓库 Releases 比对版本号，状态显示 `已是最新版本` / `发现新版本 x.y.z` / `检查失败`，可关闭自动检查。
+- **更新内容弹窗**：首次安装或版本变化后自动展示当前版本更新内容一次，历史版本只在版本记录里查看。
+- 应用内同时提供**免责声明**入口（完整版见 [DISCLAIMER.md](DISCLAIMER.md)）。
 
 ## 构建
 
