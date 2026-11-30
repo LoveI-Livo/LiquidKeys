@@ -52,8 +52,83 @@ class MainActivity : Activity() {
             startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
         })
 
+        // 应用信息区
+        root.addView(TextView(this).apply {
+            text = "应用信息"
+            textSize = 13f
+            setTextColor(Color.parseColor("#8A8A8E"))
+            setPadding(0, dp(24), 0, dp(2))
+        })
+        root.addView(entryCard("检测更新", "v${UpdateChecker.installedVersionName(this)} · 查看版本与更新记录") {
+            startActivity(Intent(this@MainActivity, UpdateActivity::class.java))
+        })
+        root.addView(entryCard("免责声明", "项目性质、商标关系、平台限制与责任限制") {
+            startActivity(Intent(this@MainActivity, DisclaimerActivity::class.java))
+        })
+
+        root.addView(TextView(this).apply {
+            text = "本项目为个人开源技术项目，与腾讯公司及微信输入法无任何关联。"
+            textSize = 11f
+            setTextColor(Color.parseColor("#9CA3AF"))
+            setPadding(0, dp(18), 0, 0)
+        })
+
         scroll.addView(root)
         setContentView(scroll)
+
+        // 首次安装或版本变化后，展示一次当前版本更新内容
+        if (UpdateChecker.shouldPresentReleaseNotes(this)) {
+            showReleaseNotes()
+        }
+    }
+
+    /** 更新内容弹窗：只展示当前版本，历史版本去「检测更新」页看 */
+    private fun showReleaseNotes() {
+        val release = ReleaseHistory.current
+        val message = buildString {
+            append("v${release.version}　${release.date}\n")
+            append(release.summary)
+            append("\n\n")
+            release.changes.forEach { append("• $it\n") }
+            append("\n历史版本请在「检测更新 → 版本更新记录」中查看。")
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("更新内容")
+            .setMessage(message)
+            .setPositiveButton("知道了") { _, _ ->
+                UpdateChecker.markReleaseNotesSeen(this, release.version)
+            }
+            .setCancelable(false)
+            .show()
+    }
+
+    private fun entryCard(title: String, detail: String, action: () -> Unit): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(Color.WHITE)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(10)
+            }
+            setOnClickListener { action() }
+        }
+        card.addView(TextView(this).apply {
+            text = title
+            textSize = 16f
+            setTextColor(Color.rgb(20, 20, 22))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        card.addView(TextView(this).apply {
+            text = detail
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#6B7280"))
+            setPadding(0, dp(5), 0, 0)
+        })
+        return card
     }
 
     private fun stepCard(index: Int, title: String, detail: String, action: () -> Unit): View {

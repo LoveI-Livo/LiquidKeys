@@ -1,0 +1,133 @@
+import Foundation
+
+// MARK: - 版本记录数据模型
+//
+// 结构与仓库发布记录一致：每个版本固定四项 —— 版本号、日期、一句话摘要、变更条目。
+// 这是「关于页版本记录」与「更新内容弹窗」共用的唯一数据源。
+
+struct ModRelease: Identifiable, Hashable {
+    /// 语义化版本号，如 "1.0.0"
+    let version: String
+    /// 发布日期，固定 yyyy-MM-dd
+    let date: String
+    /// 一句话摘要，用于折叠态展示
+    let summary: String
+    /// 变更条目，展开后逐条展示
+    let changes: [String]
+
+    var id: String { version }
+
+    /// 大版本键，如 "1"
+    var majorKey: String {
+        version.split(separator: ".").first.map(String.init) ?? version
+    }
+
+    /// 次版本键，如 "1.0"
+    var minorKey: String {
+        let parts = version.split(separator: ".").map(String.init)
+        guard parts.count >= 2 else { return version }
+        return "\(parts[0]).\(parts[1])"
+    }
+}
+
+// MARK: - 三层分组
+
+struct ReleaseMinorGroup: Identifiable {
+    let key: String          // "1.0"
+    let range: String        // "1.0.0 – 1.0.0"
+    let releases: [ModRelease]
+    let isCurrent: Bool
+    var id: String { key }
+}
+
+struct ReleaseMajorGroup: Identifiable {
+    let key: String          // "1"
+    let range: String
+    let releases: [ModRelease]
+    let minors: [ReleaseMinorGroup]
+    let isCurrent: Bool
+    var id: String { key }
+}
+
+// MARK: - 内置版本记录
+//
+// 只记录本仓库真实发布过的版本，最新在前。
+// 每次发版必须同步追加一条，版本号与 VERSION / Info.plist / build.gradle 保持一致。
+
+enum ReleaseHistory {
+
+    static let all: [ModRelease] = [
+
+        ModRelease(
+            version: "1.0.0",
+            date: "2026-11-30",
+            summary: "首个版本：液态玻璃视觉、中文拼音、键盘内无跳转语音",
+            changes: [
+                "液态玻璃作为整套输入法的统一视觉语言：键盘背景、候选栏、按键、反馈面板、设置卡片全部使用毛玻璃材质与渐变描边；玻璃模糊强度、按键圆角、按键高度、强调色均可在设置中调整。",
+                "中文拼音输入：内置离线词库，支持全拼输入、候选词点选、空格上屏与联想候选；候选栏随输入实时刷新，无网络依赖。",
+                "无跳转语音输入：键盘扩展内挂载隐藏 WKWebView，由 WebKit 进程申请麦克风并采集 16 kHz 音频，回传原生层交由系统语音识别转写，全程停留在当前输入框，不跳出应用。",
+                "英文与符号键盘：QWERTY 全键盘布局，支持大小写切换、数字与符号页、长按删除连续退格、地球键切换输入法。",
+                "反馈面板：星级评分、反馈类型选择、文本输入与本地存档；反馈列表支持查看与删除。",
+                "设置中心：背景风格、强调色、玻璃模糊强度、按键圆角、按键高度、按键音、触感反馈、表情快捷栏开关，修改即时生效。",
+                "缓存管理：统计缓存占用，一键清理缓存目录与语音临时文件，清理后自动刷新占用显示。",
+                "权限与启用引导：四步引导完成麦克风与语音识别授权、添加键盘、开启完全访问，并实时显示授权状态。",
+                "版本更新记录：关于页按大版本、次版本、补丁版本三层折叠展示全部发布记录，当前版本带「当前」标记。",
+                "检测更新：读取仓库 Releases 比对版本号，展示新版本更新说明与安装包信息；可在设置中关闭自动检查。",
+                "免责声明：应用内提供完整免责声明，说明项目性质、第三方商标关系、平台限制、隐私与责任限制。"
+            ]
+        )
+    ]
+
+    /// 当前版本（最新一条）
+    static var current: ModRelease {
+        all.first ?? ModRelease(version: "1.0.0", date: "2026-11-30", summary: "首个版本", changes: [])
+    }
+
+    /// 按大版本 → 次版本 → 补丁版本三层分组，每层保持发布顺序（新版本在前）。
+    static func grouped(_ releases: [ModRelease] = all) -> [ReleaseMajorGroup] {
+        var majorOrder: [String] = []
+        var majorBuckets: [String: [ModRelease]] = [:]
+        var minorOrder: [String: [String]] = [:]
+        var minorBuckets: [String: [ModRelease]] = [:]
+
+        for release in releases {
+            let major = release.majorKey
+            let minor = release.minorKey
+
+            if majorBuckets[major] == nil {
+                majorBuckets[major] = []
+                majorOrder.append(major)
+                minorOrder[major] = []
+            }
+            majorBuckets[major]?.append(release)
+
+            if minorBuckets[minor] == nil {
+                minorBuckets[minor] = []
+                minorOrder[major]?.append(minor)
+            }
+            minorBuckets[minor]?.append(release)
+        }
+
+        let currentVersion = releases.first?.version ?? ""
+
+        return majorOrder.map { major in
+            let majors = majorBuckets[major] ?? []
+            let minors = (minorOrder[major] ?? []).compactMap { minor -> ReleaseMinorGroup? in
+                guard let items = minorBuckets[minor], let first = items.first, let last = items.last else { return nil }
+                return ReleaseMinorGroup(
+                    key: minor,
+                    range: "\(last.version) – \(first.version)",
+                    releases: items,
+                    isCurrent: currentVersion.hasPrefix("\(minor).")
+                )
+            }
+            return ReleaseMajorGroup(
+                key: major,
+                range: "\(majors.last?.version ?? "") – \(majors.first?.version ?? "")",
+                releases: majors,
+                minors: minors,
+                isCurrent: currentVersion.hasPrefix("\(major).")
+            )
+        }
+    }
+}

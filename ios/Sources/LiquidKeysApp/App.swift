@@ -16,6 +16,8 @@ struct LiquidKeysApp: App {
 
 struct RootView: View {
     @State private var selection = 0
+    @StateObject private var updates = UpdateService.shared
+    @State private var showReleaseNotes = false
 
     var body: some View {
         TabView(selection: $selection) {
@@ -33,6 +35,22 @@ struct RootView: View {
                 .tag(3)
         }
         .tint(Theme.load().tint)
+        .sheet(isPresented: $showReleaseNotes) {
+            ReleaseNotesSheet(release: ReleaseHistory.current, isAutomatic: true) {
+                updates.markReleaseNotesSeen(ReleaseHistory.current.version)
+                showReleaseNotes = false
+            }
+        }
+        .task {
+            // 首次安装或版本变化后，展示一次当前版本更新内容
+            if updates.shouldPresentReleaseNotes {
+                showReleaseNotes = true
+            }
+            // 自动检查更新（仅检查，不自动下载安装）
+            if updates.autoCheck {
+                await updates.check()
+            }
+        }
     }
 }
 
@@ -241,28 +259,108 @@ struct FeedbackListView: View {
 // MARK: - 关于
 
 struct AboutView: View {
+    @StateObject private var updates = UpdateService.shared
+
+    private var version: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                Image(systemName: "keyboard.badge.ellipsis")
-                    .font(.system(size: 64)).foregroundStyle(Theme.load().tint)
-                    .padding(.top, 40)
-                Text("LiquidKeys").font(.largeTitle.bold())
-                Text("版本 \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0")")
-                    .foregroundStyle(.secondary)
-                Text("一个以液态玻璃为设计语言的 iOS 输入法，支持键内无跳转语音输入。")
-                    .multilineTextAlignment(.center).padding(.horizontal, 32)
-                Divider().padding(.horizontal, 40)
-                VStack(alignment: .leading, spacing: 10) {
-                    row("版权", "© 2026 Love-Li")
-                    row("许可证", "MIT License")
-                    row("技术致谢", "WKWebView 无跳转录音方案参考 stephancill/ios-keyboard-dictation")
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    Image(systemName: "keyboard.badge.ellipsis")
+                        .font(.system(size: 60)).foregroundStyle(Theme.load().tint)
+                        .padding(.top, 28)
+                    Text("LiquidKeys").font(.largeTitle.bold())
+                    Text("版本 \(version)")
+                        .foregroundStyle(.secondary)
+                    Text("一个以液态玻璃为设计语言的 iOS 输入法，支持键盘内无跳转语音输入。")
+                        .font(.system(size: 13))
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 28)
+
+                    // 版本与更新入口
+                    VStack(spacing: 8) {
+                        NavigationLink {
+                            UpdateCheckView()
+                        } label: {
+                            entryRow(icon: "arrow.triangle.2.circlepath",
+                                     title: "检测更新",
+                                     subtitle: updateSubtitle)
+                        }
+                        .buttonStyle(.plain)
+
+                        NavigationLink {
+                            ReleaseHistoryPage()
+                        } label: {
+                            entryRow(icon: "clock.arrow.circlepath",
+                                     title: "版本更新记录",
+                                     subtitle: "\(ReleaseHistory.all.count) 个版本 · 最新 v\(ReleaseHistory.current.version)")
+                        }
+                        .buttonStyle(.plain)
+
+                        DisclaimerEntryCard()
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+
+                    Divider().padding(.horizontal, 32)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        row("版权", "© 2026 Love-Li")
+                        row("许可证", "MIT License")
+                        row("技术致谢", "WKWebView 无跳转录音方案参考 stephancill/ios-keyboard-dictation")
+                        row("项目仓库", "github.com/LoveI-Livo/LiquidKeys")
+                    }
+                    .padding(.horizontal, 24)
+
+                    Text("本项目为个人开源技术项目，与腾讯公司及微信输入法无任何关联。")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.tertiary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 28)
+                        .padding(.bottom, 24)
                 }
-                .padding(.horizontal, 28)
-                Spacer()
             }
+            .background(GradientBackground())
+            .navigationTitle("关于")
+            .navigationBarTitleDisplayMode(.inline)
         }
-        .background(GradientBackground())
+    }
+
+    private var updateSubtitle: String {
+        switch updates.status {
+        case .checking: return "正在检查版本…"
+        case .upToDate: return "已是最新版本"
+        case .available(let v): return "发现新版本 \(v)"
+        case .failed: return "检查失败，可手动重试"
+        case .idle: return "当前版本 v\(version)"
+        }
+    }
+
+    private func entryRow(icon: String, title: String, subtitle: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 18))
+                .foregroundStyle(Theme.load().tint)
+                .frame(width: 26)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.primary)
+                Text(subtitle)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(14)
+        .glassPanel(corner: 16)
     }
 
     private func row(_ k: String, _ v: String) -> some View {
