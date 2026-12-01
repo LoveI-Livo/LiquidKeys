@@ -109,7 +109,7 @@ enum KeyboardLayout {
         let r1 = withSide([digit("1", ""), digit("2", "ABC"), digit("3", "DEF")], 0)
         let r2 = withSide([digit("4", "GHI"), digit("5", "JKL"), digit("6", "MNO")], 1)
         let r3 = withSide([digit("7", "PQRS"), digit("8", "TUV"), digit("9", "WXYZ")], 2)
-        var r4: [KeyModel] = [
+        let r4: [KeyModel] = [
             .char(side[3], width: 0.62),
             .special(.numbers, label: "123", width: 1.05),
             digit("0", "空格"),
@@ -117,7 +117,6 @@ enum KeyboardLayout {
             .special(.delete, label: "⌫", width: 1.05),
             .special(.return, label: "换行", width: 1.15),
         ]
-        r4 = r4
         return KeyboardPage(rows: [r1, r2, r3, r4])
     }
 

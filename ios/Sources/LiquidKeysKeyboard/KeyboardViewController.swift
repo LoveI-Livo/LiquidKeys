@@ -200,6 +200,31 @@ final class KeyboardViewController: UIInputViewController {
 
     private func rebuildKeys() {
         keysContainer.subviews.forEach { $0.removeFromSuperview() }
+
+        if config.layoutMode == .handwriting {
+            let pad = HandwritingPadView()
+            pad.translatesAutoresizingMaskIntoConstraints = false
+            pad.onPick = { [weak self] text in
+                self?.insertConverted(text)
+                self?.playFeedback()
+            }
+            pad.onExit = { [weak self] in
+                guard let self else { return }
+                self.config.layoutMode = .qwerty
+                Theme.save(self.config)
+                self.rebuildKeys()
+                self.updateHeight()
+            }
+            keysContainer.addSubview(pad)
+            NSLayoutConstraint.activate([
+                pad.leadingAnchor.constraint(equalTo: keysContainer.leadingAnchor),
+                pad.trailingAnchor.constraint(equalTo: keysContainer.trailingAnchor),
+                pad.topAnchor.constraint(equalTo: keysContainer.topAnchor),
+                pad.bottomAnchor.constraint(equalTo: keysContainer.bottomAnchor),
+            ])
+            return
+        }
+
         page = currentPage()
 
         let rowsStack = UIStackView()
@@ -254,6 +279,9 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func currentPage() -> KeyboardPage {
+        if config.layoutMode == .handwriting {
+            return KeyboardPage(rows: [])
+        }
         switch mode {
         case .letters:
             if config.layoutMode == .nine {
@@ -489,6 +517,8 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
         switch config.layoutMode {
+        case .handwriting:
+            candidateList = []
         case .nine:
             candidateList = PinyinEngine.shared.candidates(t9: composing)
         case .shuangpin:

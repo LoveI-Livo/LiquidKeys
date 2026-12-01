@@ -309,7 +309,6 @@ struct ClipboardPhrasePanel: View {
                 .onTapGesture {
                     onInsert(text)
                     UIPasteboard.general.string = text
-                    copied = text
                 }
 
             Menu {

@@ -121,6 +121,9 @@ final class CanvasRegistry {
 }
 
 final class DrawCanvas: UIView {
+    /// 一笔写完时的回调（键盘内手写板用于自动识别）
+    var onStrokeEnd: (() -> Void)?
+
     private var strokes: [[CGPoint]] = []
     private var currentStroke: [CGPoint] = []
 
@@ -148,6 +151,7 @@ final class DrawCanvas: UIView {
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         currentStroke = []
         setNeedsDisplay()
+        onStrokeEnd?()
     }
 
     override func draw(_ rect: CGRect) {
@@ -175,6 +179,13 @@ final class DrawCanvas: UIView {
 
     func clear() {
         strokes.removeAll()
+        currentStroke = []
+        setNeedsDisplay()
+    }
+
+    /// 撤销最后一笔（手写板上的删除键）
+    func removeLastStroke() {
+        if !strokes.isEmpty { strokes.removeLast() }
         currentStroke = []
         setNeedsDisplay()
     }

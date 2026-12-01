@@ -644,7 +644,7 @@ struct KeyboardManagePage: View {
                     keyCell("九宫格拼音", mode: .nine, kind: .nineSide, id: "nine")
                     keyCell("全键盘拼音", mode: .qwerty, kind: .qwerty, id: "qwerty")
                     unavailableCell("笔画键盘", kind: .wubi, id: "stroke")
-                    unavailableCell("手写键盘", kind: .handwrite, id: "hand")
+                    unavailableCell("手写键盘", kind: .handwrite, id: "hand", mode: .handwriting)
                     unavailableCell("五笔键盘", kind: .wubi, id: "wubi", chevron: true)
                     unavailableCell("双拼键盘", kind: .qwerty, id: "shuangpin", chevron: true, mode: .shuangpin)
                 }

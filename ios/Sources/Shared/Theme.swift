@@ -91,20 +91,23 @@ enum Theme {
         case qwerty      // 全键盘
         case nine        // 九宫格
         case shuangpin   // 双拼（小鹤）
+        case handwriting // 手写
 
         var title: String {
             switch self {
-            case .qwerty:    return "全键盘"
-            case .nine:      return "九宫格"
-            case .shuangpin: return "双拼（小鹤）"
+            case .qwerty:      return "全键盘"
+            case .nine:        return "九宫格"
+            case .shuangpin:   return "双拼（小鹤）"
+            case .handwriting: return "手写"
             }
         }
 
         var subtitle: String {
             switch self {
-            case .qwerty:    return "26 键，支持全拼与首字母"
-            case .nine:      return "T9 九键，单手输入"
-            case .shuangpin: return "两键一音节，输入更快"
+            case .qwerty:      return "26 键，支持全拼与首字母"
+            case .nine:        return "T9 九键，单手输入"
+            case .shuangpin:   return "两键一音节，输入更快"
+            case .handwriting: return "写一写，候选上屏"
             }
         }
     }
