@@ -38,6 +38,12 @@ final class PhraseStore {
         persist()
     }
 
+    /// 换机助手指定的整组覆盖
+    func replaceAll(_ list: [String]) {
+        cache = Array(list.prefix(limit))
+        persist()
+    }
+
     private func persist() {
         UserDefaults.standard.set(cache, forKey: key)
     }

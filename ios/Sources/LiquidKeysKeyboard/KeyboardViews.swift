@@ -277,11 +277,21 @@ final class CandidatesView: UIView {
         isHidden = true
     }
 
-    func setPinyin(_ pinyin: String, candidates: [String], theme: Theme.Config, traits: UITraitCollection) {
+    func setPinyin(_ pinyin: String, candidates: [String], theme: Theme.Config,
+                   traits: UITraitCollection, hidePinyin: Bool = false) {
         glass.apply(blurIntensity: 0.5, tint: nil, cornerRadius: 10, traits: traits)
-        pinyinLabel.text = pinyin
-        pinyinLabel.isHidden = false
+        pinyinLabel.text = hidePinyin ? "" : pinyin
+        pinyinLabel.isHidden = hidePinyin
         rebuild(candidates.isEmpty ? ["…"] : candidates, theme: theme, fontSize: theme.candidateFontSize)
+        setCollapsed(false)
+    }
+
+    /// 输入后联想：只显示候选，不显示拼音串
+    func setSuggestions(_ items: [String], theme: Theme.Config, traits: UITraitCollection) {
+        glass.apply(blurIntensity: 0.5, tint: nil, cornerRadius: 10, traits: traits)
+        pinyinLabel.text = ""
+        pinyinLabel.isHidden = true
+        rebuild(items, theme: theme, fontSize: theme.candidateFontSize)
         setCollapsed(false)
     }
 

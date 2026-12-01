@@ -70,7 +70,8 @@ struct RootView: View {
 
             FloatingTabBar(selection: $tab)
         }
-        .tint(Color(uiColor: store.config.tint))
+        .tint(WX.green)
+        .preferredColorScheme(.dark)
         .sheet(isPresented: $showReleaseNotes) {
             ReleaseNotesSheet(release: ReleaseHistory.current, isAutomatic: true) {
                 updates.markReleaseNotesSeen(ReleaseHistory.current.version)
@@ -104,13 +105,13 @@ struct FloatingTabBar: View {
                         }
                     }
                     .foregroundStyle(selection == t
-                                     ? Color(uiColor: store.config.tint)
-                                     : Color.secondary)
+                                     ? WX.green
+                                     : Color(white: 0.55))
                     .padding(.horizontal, selection == t ? 15 : 13)
                     .frame(height: 40)
                     .background {
                         if selection == t {
-                            Capsule().fill(Color(uiColor: store.config.tint).opacity(0.16))
+                            Capsule().fill(WX.green.opacity(0.16))
                         }
                     }
                 }
@@ -172,8 +173,8 @@ struct HomeView: View {
                                   title: "辅助输入",
                                   detail: "智能加空格、模糊拼音、英文首字母大写等") { AssistInputPage() }
                         entryCard(icon: "rectangle.connected.to.line.below",
-                                  title: "跨设备粘贴同步",
-                                  detail: "文字、图片跨设备粘贴，词库同步") { SyncPage() }
+                                  title: "换机助手",
+                                  detail: "扫二维码，一键同步词库与设置") { SyncPage() }
                         entryCard(icon: "doc.on.clipboard",
                                   title: "剪贴板",
                                   detail: "快速使用复制内容") { ClipboardPage() }
@@ -214,8 +215,7 @@ struct HomeView: View {
                 .foregroundStyle(.white)
                 .frame(width: 38, height: 38)
                 .background(
-                    LinearGradient(colors: [Color(uiColor: store.config.tint),
-                                            Color(uiColor: store.config.tint).opacity(0.62)],
+                    LinearGradient(colors: [WX.green, WX.greenDeep],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 11, style: .continuous)
                 )
@@ -229,7 +229,7 @@ struct HomeView: View {
     private func sectionLabel(_ s: String) -> some View {
         Text(s)
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(WX.sub)
             .padding(.top, 10)
             .padding(.bottom, 2)
     }
@@ -275,7 +275,7 @@ struct HomeView: View {
             .frame(height: 106)
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
-            .background(Color(.secondarySystemBackground).opacity(0.9),
+            .background(WX.card,
                         in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -705,10 +705,7 @@ struct AboutContent: View {
 
 struct GradientBackground: View {
     var body: some View {
-        LinearGradient(colors: [Color(uiColor: Theme.load().tint).opacity(0.16),
-                                Color(.systemBackground)],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-            .ignoresSafeArea()
+        WX.page.ignoresSafeArea()
     }
 }
 

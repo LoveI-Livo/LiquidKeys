@@ -24,10 +24,19 @@ enum Theme {
         var floatingBar: Bool = true             // 悬浮底栏
         var showEmojiRow: Bool = true            // 候选栏空闲时显示表情
 
+        // 布局和显示（数字输入 / 上滑 / 侧边栏 / 分词键 / 拼音显示 / 键盘高度）
+        var numberPadNineStyle: Bool = true      // 数字键盘：九宫格（false = 全键盘一行）
+        var slideInputBoth: Bool = true          // 上滑输入：数字和符号（false = 仅数字）
+        var nineSidebarNumber: Bool = false      // 九宫格侧边栏：数字（false = 拼音符号）
+        var splitKeyMode: Bool = false           // 全键盘右下：分词键（false = 大写键）
+        var pinyinInField: Bool = true           // 拼音显示在输入框（false = 只在候选栏）
+
         // 按键效果
         var keySound: Bool = true
         var haptic: Bool = true
         var keyBubble: Bool = true               // 按键气泡
+        var keyVolume: CGFloat = 0.8             // 按键音量 0...1
+        var hapticLevel: Int = 2                 // 触感强度 0 无 / 1 弱 / 2 适中 / 3 较强 / 4 强
 
         // 定制工具栏（悬浮底栏按钮）
         var barMic: Bool = true
@@ -41,8 +50,31 @@ enum Theme {
         var fuzzyPinyin: Bool = true             // 模糊拼音
         var autoCapitalize: Bool = true          // 英文首字母大写
         var autoPunctuation: Bool = true         // 语音自动标点
+        var doubleSpacePeriod: Bool = true       // 双击空格输入句号
+        var autoCorrect: Bool = true             // 英文单词自动改正
+        var nextWordPredict: Bool = true         // 输入后联想
         var traditional: Bool = false            // 繁体输入
         var oneHand: Int = 0                     // 单手模式 0 关 / 1 左 / 2 右
+
+        // 语音转文字
+        var voiceNoJump: Bool = true             // 语音免跳转
+        var spaceVoice: Bool = false             // 按住空格语音转文字
+        var releaseSend: Bool = false            // 松手直接发送
+        var smartClean: Bool = true              // 智能文字整理
+        var wechatVoice: Bool = false            // 微信内语音免跳转
+        var offlineVoice: Bool = true            // 离线语音
+
+        // 拼写 Plus 各子项
+        var smartSpell: Bool = true              // 智能拼写
+        var miniProgram: Bool = true             // 小程序
+        var stickerPack: Bool = true             // 表情包
+        var emojiSuggest: Bool = true            // Emoji
+        var kaomoji: Bool = true                 // 颜文字
+        var spellCheck: Bool = true              // 拼写检查
+        var livelyExpress: Bool = true           // 灵动表达
+        var askAI: Bool = true                   // 问 AI
+        var textPolish: Bool = true              // 文字整理
+        var layoutImage: Bool = true             // 排版成图
 
         // AI 服务（OpenAI 兼容，留空则只使用离线能力）
         var aiBaseURL: String = "https://api.openai.com/v1"
@@ -132,6 +164,32 @@ enum Theme {
         if d.object(forKey: "fuzzyPinyin") != nil { c.fuzzyPinyin = d.bool(forKey: "fuzzyPinyin") }
         if d.object(forKey: "autoCapitalize") != nil { c.autoCapitalize = d.bool(forKey: "autoCapitalize") }
         if d.object(forKey: "autoPunctuation") != nil { c.autoPunctuation = d.bool(forKey: "autoPunctuation") }
+        if d.object(forKey: "numberPadNineStyle") != nil { c.numberPadNineStyle = d.bool(forKey: "numberPadNineStyle") }
+        if d.object(forKey: "slideInputBoth") != nil { c.slideInputBoth = d.bool(forKey: "slideInputBoth") }
+        if d.object(forKey: "nineSidebarNumber") != nil { c.nineSidebarNumber = d.bool(forKey: "nineSidebarNumber") }
+        if d.object(forKey: "splitKeyMode") != nil { c.splitKeyMode = d.bool(forKey: "splitKeyMode") }
+        if d.object(forKey: "pinyinInField") != nil { c.pinyinInField = d.bool(forKey: "pinyinInField") }
+        if d.object(forKey: "keyVolume") != nil { c.keyVolume = CGFloat(d.double(forKey: "keyVolume")) }
+        if d.object(forKey: "hapticLevel") != nil { c.hapticLevel = d.integer(forKey: "hapticLevel") }
+        if d.object(forKey: "doubleSpacePeriod") != nil { c.doubleSpacePeriod = d.bool(forKey: "doubleSpacePeriod") }
+        if d.object(forKey: "autoCorrect") != nil { c.autoCorrect = d.bool(forKey: "autoCorrect") }
+        if d.object(forKey: "nextWordPredict") != nil { c.nextWordPredict = d.bool(forKey: "nextWordPredict") }
+        if d.object(forKey: "voiceNoJump") != nil { c.voiceNoJump = d.bool(forKey: "voiceNoJump") }
+        if d.object(forKey: "spaceVoice") != nil { c.spaceVoice = d.bool(forKey: "spaceVoice") }
+        if d.object(forKey: "releaseSend") != nil { c.releaseSend = d.bool(forKey: "releaseSend") }
+        if d.object(forKey: "smartClean") != nil { c.smartClean = d.bool(forKey: "smartClean") }
+        if d.object(forKey: "wechatVoice") != nil { c.wechatVoice = d.bool(forKey: "wechatVoice") }
+        if d.object(forKey: "offlineVoice") != nil { c.offlineVoice = d.bool(forKey: "offlineVoice") }
+        if d.object(forKey: "smartSpell") != nil { c.smartSpell = d.bool(forKey: "smartSpell") }
+        if d.object(forKey: "miniProgram") != nil { c.miniProgram = d.bool(forKey: "miniProgram") }
+        if d.object(forKey: "stickerPack") != nil { c.stickerPack = d.bool(forKey: "stickerPack") }
+        if d.object(forKey: "emojiSuggest") != nil { c.emojiSuggest = d.bool(forKey: "emojiSuggest") }
+        if d.object(forKey: "kaomoji") != nil { c.kaomoji = d.bool(forKey: "kaomoji") }
+        if d.object(forKey: "spellCheck") != nil { c.spellCheck = d.bool(forKey: "spellCheck") }
+        if d.object(forKey: "livelyExpress") != nil { c.livelyExpress = d.bool(forKey: "livelyExpress") }
+        if d.object(forKey: "askAI") != nil { c.askAI = d.bool(forKey: "askAI") }
+        if d.object(forKey: "textPolish") != nil { c.textPolish = d.bool(forKey: "textPolish") }
+        if d.object(forKey: "layoutImage") != nil { c.layoutImage = d.bool(forKey: "layoutImage") }
         if d.object(forKey: "clipboardHistory") != nil { c.clipboardHistory = d.bool(forKey: "clipboardHistory") }
         if d.object(forKey: "offlineMode") != nil { c.offlineMode = d.bool(forKey: "offlineMode") }
         if d.object(forKey: "spellPlus") != nil { c.spellPlus = d.bool(forKey: "spellPlus") }
@@ -172,6 +230,32 @@ enum Theme {
         d.set(c.fuzzyPinyin, forKey: "fuzzyPinyin")
         d.set(c.autoCapitalize, forKey: "autoCapitalize")
         d.set(c.autoPunctuation, forKey: "autoPunctuation")
+        d.set(c.numberPadNineStyle, forKey: "numberPadNineStyle")
+        d.set(c.slideInputBoth, forKey: "slideInputBoth")
+        d.set(c.nineSidebarNumber, forKey: "nineSidebarNumber")
+        d.set(c.splitKeyMode, forKey: "splitKeyMode")
+        d.set(c.pinyinInField, forKey: "pinyinInField")
+        d.set(Double(c.keyVolume), forKey: "keyVolume")
+        d.set(c.hapticLevel, forKey: "hapticLevel")
+        d.set(c.doubleSpacePeriod, forKey: "doubleSpacePeriod")
+        d.set(c.autoCorrect, forKey: "autoCorrect")
+        d.set(c.nextWordPredict, forKey: "nextWordPredict")
+        d.set(c.voiceNoJump, forKey: "voiceNoJump")
+        d.set(c.spaceVoice, forKey: "spaceVoice")
+        d.set(c.releaseSend, forKey: "releaseSend")
+        d.set(c.smartClean, forKey: "smartClean")
+        d.set(c.wechatVoice, forKey: "wechatVoice")
+        d.set(c.offlineVoice, forKey: "offlineVoice")
+        d.set(c.smartSpell, forKey: "smartSpell")
+        d.set(c.miniProgram, forKey: "miniProgram")
+        d.set(c.stickerPack, forKey: "stickerPack")
+        d.set(c.emojiSuggest, forKey: "emojiSuggest")
+        d.set(c.kaomoji, forKey: "kaomoji")
+        d.set(c.spellCheck, forKey: "spellCheck")
+        d.set(c.livelyExpress, forKey: "livelyExpress")
+        d.set(c.askAI, forKey: "askAI")
+        d.set(c.textPolish, forKey: "textPolish")
+        d.set(c.layoutImage, forKey: "layoutImage")
         d.set(c.clipboardHistory, forKey: "clipboardHistory")
         d.set(c.offlineMode, forKey: "offlineMode")
         d.set(c.spellPlus, forKey: "spellPlus")

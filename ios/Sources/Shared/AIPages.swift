@@ -14,12 +14,14 @@ enum AIService {
         case notConfigured
         case badResponse(String)
         case empty
+        case offline
 
         var errorDescription: String? {
             switch self {
             case .notConfigured: return "尚未配置 AI 服务，请在「设置 › AI 服务」中填写接口地址与密钥。"
             case .badResponse(let s): return "服务返回异常：\(s)"
             case .empty: return "没有返回内容"
+            case .offline: return "已开启单机模式：翻译与 AI 需要联网，请先在 App 内关闭单机模式。"
             }
         }
     }
@@ -27,6 +29,7 @@ enum AIService {
     /// OpenAI 兼容的 /chat/completions
     static func chat(_ messages: [Message]) async throws -> String {
         let c = Theme.load()
+        if c.offlineMode { throw ServiceError.offline }
         guard !c.aiKey.isEmpty, let url = URL(string: c.aiBaseURL + "/chat/completions") else {
             throw ServiceError.notConfigured
         }
@@ -61,6 +64,7 @@ enum AIService {
     /// 翻译：优先走已配置的 AI，其次用免密钥的公共接口
     static func translate(_ text: String, to target: TargetLanguage) async throws -> String {
         let c = Theme.load()
+        if c.offlineMode { throw ServiceError.offline }
         if !c.aiKey.isEmpty {
             let messages: [Message] = [
                 Message(role: "system", content: "你是翻译引擎。只输出译文，不要解释、不要引号。"),

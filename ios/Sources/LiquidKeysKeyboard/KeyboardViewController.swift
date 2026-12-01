@@ -34,6 +34,9 @@ final class KeyboardViewController: UIInputViewController {
     private var english = false           // 中 / 英
     private var composing = ""            // 当前拼音串
     private var candidateList: [String] = []
+    private var associationList: [String] = []   // 输入后联想
+    private var lastSpaceAt: TimeInterval = 0
+    private var spaceLongFired = false
 
     enum Mode { case letters, numbers, symbols }
 
@@ -137,10 +140,17 @@ final class KeyboardViewController: UIInputViewController {
         topBar.onBrand = { [weak self] in self?.openToolbox() }
         topBar.onMic = { [weak self] in self?.toggleDictation() }
         topBar.onLanguage = { [weak self] in self?.toggleLanguage() }
-        topBar.onLayout = { [weak self] in self?.cycleLayout() }
+        topBar.onLayout = { [weak self] in self?.openKeyboardSwitcher() }
         topBar.onClipboard = { [weak self] in self?.openClipboard() }
 
-        candidatesView.onPick = { [weak self] word in self?.commitCandidate(word) }
+        candidatesView.onPick = { [weak self] word in
+            guard let self else { return }
+            if self.composing.isEmpty {
+                self.commitAssociation(word)
+            } else {
+                self.commitCandidate(word)
+            }
+        }
 
         floatingBar.onMic = { [weak self] in self?.toggleDictation() }
         floatingBar.onEmoji = { [weak self] in self?.showEmoji() }
@@ -155,7 +165,7 @@ final class KeyboardViewController: UIInputViewController {
         let rows: CGFloat = 4
         keysHeightConstraint?.constant = keyH * rows + 24
 
-        let candH: CGFloat = composing.isEmpty ? 0 : 40
+        let candH: CGFloat = (composing.isEmpty && associationList.isEmpty) ? 0 : 40
         let bar: CGFloat = config.floatingBar ? (46 + 8) : 8
         let h = 4 + 46 + 6 + candH + 6 + (keyH * rows + 24) + bar
         heightConstraint?.constant = h
@@ -218,6 +228,12 @@ final class KeyboardViewController: UIInputViewController {
                     self?.textDocumentProxy.insertText(text)
                     self?.playFeedback()
                 }
+                if key.kind == .space && config.spaceVoice {
+                    let lp = UILongPressGestureRecognizer(target: self,
+                                                          action: #selector(self.spaceLongPressed(_:)))
+                    lp.minimumPressDuration = 0.38
+                    button.addGestureRecognizer(lp)
+                }
                 rowStack.addArrangedSubview(button)
             }
             layoutRow(rowStack, row: row)
@@ -241,10 +257,13 @@ final class KeyboardViewController: UIInputViewController {
         switch mode {
         case .letters:
             if config.layoutMode == .nine {
-                return KeyboardLayout.nine()
+                return KeyboardLayout.nine(numberSidebar: config.nineSidebarNumber)
             }
-            return KeyboardLayout.letters(shifted: shifted, capsLock: capsLock, showNumberRow: config.showNumberRow)
-        case .numbers: return KeyboardLayout.numbers()
+            return KeyboardLayout.letters(shifted: shifted, capsLock: capsLock,
+                                          showNumberRow: config.showNumberRow,
+                                          splitKey: config.splitKeyMode,
+                                          slideSymbols: config.slideInputBoth)
+        case .numbers: return KeyboardLayout.numbers(nineStyle: config.numberPadNineStyle)
         case .symbols: return KeyboardLayout.symbols()
         }
     }
@@ -290,6 +309,7 @@ final class KeyboardViewController: UIInputViewController {
                     commitRaw(composing)
                 }
             } else {
+                associationList = []
                 textDocumentProxy.insertText(key.label)
             }
             if shifted && !capsLock {
@@ -323,16 +343,37 @@ final class KeyboardViewController: UIInputViewController {
 
         case .space:
             playFeedback()
+            if spaceLongFired {
+                spaceLongFired = false
+                return
+            }
             if !composing.isEmpty {
                 if let first = candidateList.first { commitCandidate(first) }
                 else { commitRaw(displayComposing) }
+            } else if config.doubleSpacePeriod,
+                      Date().timeIntervalSince1970 - lastSpaceAt < 0.55,
+                      (textDocumentProxy.documentContextBeforeInput ?? "").hasSuffix(" ") {
+                textDocumentProxy.deleteBackward()
+                textDocumentProxy.insertText("。")
+                lastSpaceAt = 0
             } else {
+                autoFixLastWord()
                 textDocumentProxy.insertText(" ")
+                lastSpaceAt = Date().timeIntervalSince1970
             }
 
         case .comma:
             playFeedback()
             textDocumentProxy.insertText(english ? "," : "，")
+
+        case .split:
+            playFeedback()
+            if !composing.isEmpty {
+                insertConverted(displayComposing + "'")
+                resetComposing()
+            } else {
+                textDocumentProxy.insertText("'")
+            }
 
         case .language:
             toggleLanguage()
@@ -357,6 +398,44 @@ final class KeyboardViewController: UIInputViewController {
         textDocumentProxy.insertText(ChineseConverter.convert(word, traditional: config.traditional))
         resetComposing()
         playFeedback()
+        showAssociations(for: word)
+    }
+
+    /// 点击联想项：直接上屏并继续联想
+    private func commitAssociation(_ text: String) {
+        guard !text.isEmpty else { return }
+        insertConverted(text)
+        associationList = []
+        playFeedback()
+        showAssociations(for: text)
+    }
+
+    /// 输入后联想（拼写 Plus）
+    private func showAssociations(for word: String) {
+        guard config.nextWordPredict, config.spellPlus else {
+            associationList = []
+            return
+        }
+        let list = Associations.next(for: word, emojiEnabled: config.emojiSuggest)
+        guard !list.isEmpty else {
+            associationList = []
+            renderCandidates()
+            return
+        }
+        associationList = list
+        renderCandidates()
+    }
+
+    /// 英文单词自动改正：取光标前最后一个词，命中词表则替换
+    private func autoFixLastWord() {
+        guard english, config.autoCorrect, config.spellCheck else { return }
+        guard let ctx = textDocumentProxy.documentContextBeforeInput else { return }
+        let tail = ctx.split(whereSeparator: { $0 == " " || $0 == "\n" }).last.map(String.init) ?? ""
+        let word = tail.trimmingCharacters(in: CharacterSet.punctuationCharacters)
+        guard !word.isEmpty, word.count <= 20,
+              let fixed = EnglishFix.fix(word), fixed != word else { return }
+        for _ in 0..<word.count { textDocumentProxy.deleteBackward() }
+        textDocumentProxy.insertText(fixed)
     }
 
     private func commitRaw(_ text: String) {
@@ -367,14 +446,24 @@ final class KeyboardViewController: UIInputViewController {
     private func resetComposing() {
         composing = ""
         candidateList = []
+        associationList = []
+        if config.pinyinInField {
+            textDocumentProxy.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
+        }
         renderCandidates()
     }
 
     private func renderCandidates() {
         if composing.isEmpty {
-            candidatesView.setCollapsed(true)
+            if associationList.isEmpty {
+                candidatesView.setCollapsed(true)
+            } else {
+                candidatesView.setSuggestions(associationList, theme: config, traits: traitCollection)
+            }
         } else {
-            candidatesView.setPinyin(composing, candidates: candidateList, theme: config, traits: traitCollection)
+            candidatesView.setPinyin(composing, candidates: candidateList,
+                                     theme: config, traits: traitCollection,
+                                     hidePinyin: config.pinyinInField)
             candidatesView.setCollapsed(false)
         }
         updateHeight()
@@ -393,6 +482,9 @@ final class KeyboardViewController: UIInputViewController {
     private func refreshCandidates() {
         guard !composing.isEmpty else {
             candidateList = []
+            if config.pinyinInField {
+                textDocumentProxy.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
+            }
             renderCandidates()
             return
         }
@@ -411,7 +503,15 @@ final class KeyboardViewController: UIInputViewController {
                 candidateList = PinyinEngine.shared.initialCandidates(for: composing)
             }
         }
+        syncMarkedText()
         renderCandidates()
+    }
+
+    /// 拼音显示在输入框时，用 marked text 承载（系统会随候选更新）
+    private func syncMarkedText() {
+        guard config.pinyinInField, !composing.isEmpty else { return }
+        textDocumentProxy.setMarkedText(composing,
+                                        selectedRange: NSRange(location: composing.count, length: 0))
     }
 
     // MARK: - 剪贴板
@@ -430,8 +530,15 @@ final class KeyboardViewController: UIInputViewController {
 
     private func openClipboard() {
         captureClipboard()
-        let root = ClipboardView { [weak self] text in
-            self?.textDocumentProxy.insertText(text)
+        let root = ClipboardPhrasePanel { [weak self] text in
+            guard let self else { return }
+            self.insertConverted(text)
+            self.dismiss(animated: true)
+        } onClose: { [weak self] in
+            self?.dismiss(animated: true)
+        } onSettings: { [weak self] in
+            guard let self else { return }
+            self.dismiss(animated: true) { self.openQuickSettings() }
         }
         let host = UIHostingController(rootView: root)
         host.modalPresentationStyle = .pageSheet
@@ -445,10 +552,18 @@ final class KeyboardViewController: UIInputViewController {
     // MARK: - 触感
 
     private func playFeedback() {
-        if config.keySound { UIDevice.current.playInputClick() }
-        if config.haptic {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if config.keySound && config.keyVolume > 0.01 {
+            UIDevice.current.playInputClick()
         }
+        guard config.haptic, config.hapticLevel > 0 else { return }
+        let style: UIImpactFeedbackGenerator.FeedbackStyle
+        switch config.hapticLevel {
+        case 1:  style = .light
+        case 2:  style = .medium
+        case 3:  style = .heavy
+        default: style = .rigid
+        }
+        UIImpactFeedbackGenerator(style: style).impactOccurred()
     }
 
     // MARK: - Emoji
@@ -565,6 +680,37 @@ final class KeyboardViewController: UIInputViewController {
         case .miniProgram:
             toast("小程序暂未开放")
         }
+    }
+
+    /// 键盘切换面板（工具条键盘图标）
+    private func openKeyboardSwitcher() {
+        let root = KeyboardSwitcherView(
+            onSelect: { [weak self] m in
+                guard let self else { return }
+                self.config.layoutMode = m
+                Theme.save(self.config)
+                self.composing = ""
+                self.associationList = []
+                self.rebuildKeys()
+                self.renderCandidates()
+                self.updateHeight()
+            },
+            onManage: { [weak self] in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    self?.openQuickSettings()
+                }
+            },
+            onUnavailable: { [weak self] msg in
+                self?.toast(msg)
+            }
+        )
+        let host = UIHostingController(rootView: root)
+        host.modalPresentationStyle = .pageSheet
+        if let sheet = host.sheetPresentationController {
+            sheet.detents = [.medium()]
+            sheet.prefersGrabberVisible = true
+        }
+        present(host, animated: true)
     }
 
     private func chooseLayout() {
@@ -718,6 +864,26 @@ final class KeyboardViewController: UIInputViewController {
         isDictating = false
         topBar.configure(theme: config, dictating: false, english: english, traits: traitCollection)
         if reason != "stopped" && reason != "ended" { setDictationHint(reason) }
+        if config.releaseSend && !insertedPartial.isEmpty {
+            textDocumentProxy.insertText("\n")
+            insertedPartial = ""
+        }
+    }
+
+    /// 长按空格：按住说话，松手结束（可在设置中开启）
+    @objc private func spaceLongPressed(_ g: UILongPressGestureRecognizer) {
+        switch g.state {
+        case .began:
+            spaceLongFired = true
+            if !isDictating { startDictation() }
+        case .ended, .cancelled:
+            if isDictating { stopDictation() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                self?.spaceLongFired = false
+            }
+        default:
+            break
+        }
     }
 
     private func appendAudio(_ data: Data) {
