@@ -23,6 +23,8 @@ final class KeyboardViewController: UIInputViewController {
     private let floatingBar = FloatingBarView()
     private let mainStack = UIStackView()
     private var panelHost: UIHostingController<AnyView>?
+    private var translateHost: UIHostingController<AnyView>?
+    private var translateStripHeight: CGFloat = 0
     private var keysHeightConstraint: NSLayoutConstraint?
     private var stackLeading: NSLayoutConstraint?
     private var stackTrailing: NSLayoutConstraint?
@@ -170,7 +172,7 @@ final class KeyboardViewController: UIInputViewController {
 
         let candH: CGFloat = (composing.isEmpty && associationList.isEmpty) ? 0 : 40
         let bar: CGFloat = config.floatingBar ? (46 + 8) : 8
-        let h = 4 + 46 + 6 + candH + 6 + (keyH * rows + 24) + bar
+        let h = 4 + 46 + 6 + candH + 6 + (keyH * rows + 24) + bar + translateStripHeight
         heightConstraint?.constant = h
     }
 
@@ -662,17 +664,40 @@ final class KeyboardViewController: UIInputViewController {
         completion?()
     }
 
-    /// 边写边译：键盘内面板，取已输入内容或剪贴板，自动翻译后插入
+    /// 边写边译：在键盘顶部插入一条翻译栏，键区保留，可以边打字边看译文
     private func openTranslatePanel() {
+        if translateHost != nil {
+            closeTranslatePanel()
+            return
+        }
         let seed = contextBefore
         let root = TranslatePanel(sourceText: seed, onInsert: { [weak self] text in
             guard let self else { return }
             self.insertConverted(text)
-            self.hidePanel()
         }, onClose: { [weak self] in
-            self?.hidePanel()
+            self?.closeTranslatePanel()
         })
-        showPanel(root)
+        let host = UIHostingController(rootView: AnyView(root))
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        host.view.backgroundColor = .clear
+        addChild(host)
+        mainStack.insertArrangedSubview(host.view, at: 0)
+        host.view.heightAnchor.constraint(equalToConstant: 156).isActive = true
+        host.didMove(toParent: self)
+        translateHost = host
+        mainStack.setCustomSpacing(0, after: host.view)
+        translateStripHeight = 156
+        updateHeight()
+    }
+
+    private func closeTranslatePanel() {
+        guard let host = translateHost else { return }
+        host.willMove(toParent: nil)
+        host.view.removeFromSuperview()
+        host.removeFromParent()
+        translateHost = nil
+        translateStripHeight = 0
+        updateHeight()
     }
 
     private func perform(_ action: ToolboxAction) {

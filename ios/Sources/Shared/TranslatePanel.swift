@@ -1,9 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// 键盘内「边写边译」面板。
+/// 键盘顶部「边写边译」横条。
 ///
-/// 键盘扩展不能给自己弹出系统键盘，所以输入区不提供可编辑的 TextField：
+/// 键盘扩展不能给自己弹出系统键盘，所以不提供可编辑的 TextField：
 /// 文本来自「宿主输入框已输入的内容」或「剪贴板」，取到后自动翻译，结果可一键插入。
 struct TranslatePanel: View {
     var sourceText: String
@@ -24,17 +24,9 @@ struct TranslatePanel: View {
     var body: some View {
         VStack(spacing: 0) {
             if showLanguages { languageBar }
-
             header
-
-            VStack(alignment: .leading, spacing: 8) {
-                inputBox
-                actionRow
-                resultBox
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 6)
-
+            inputRow
+            resultRow
             Spacer(minLength: 0)
         }
         .background(Color(white: 0.11).ignoresSafeArea())
@@ -53,26 +45,26 @@ struct TranslatePanel: View {
 
     private var languageBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 22) {
+            HStack(spacing: 20) {
                 ForEach(TargetLanguage.inputCases) { lang in
                     Button {
                         guard target != lang else { return }
                         target = lang
                         if !draft.isEmpty { runTranslate() }
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 5) {
                             Image(systemName: "globe")
-                                .font(.system(size: 13, weight: .regular))
+                                .font(.system(size: 11.5, weight: .regular))
                             Text(lang.title)
-                                .font(.system(size: 13))
+                                .font(.system(size: 12.5))
                         }
                         .foregroundStyle(target == lang ? WX.green : ink.opacity(0.9))
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 14)
+            .frame(height: 38)
         }
         .background(Color(white: 0.145))
     }
@@ -80,65 +72,98 @@ struct TranslatePanel: View {
     // MARK: 头部
 
     private var header: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             Button {
-                withAnimation(.easeInOut(duration: 0.16)) { showLanguages = false }
+                withAnimation(.easeInOut(duration: 0.14)) { showLanguages = false }
             } label: {
                 Image(systemName: "delete.left")
-                    .font(.system(size: 13, weight: .regular))
+                    .font(.system(size: 12))
                     .foregroundStyle(sub)
+                    .frame(width: 24, height: 24)
             }
             .buttonStyle(.plain)
             .opacity(showLanguages ? 1 : 0)
             .disabled(!showLanguages)
 
             Button {
-                withAnimation(.easeInOut(duration: 0.16)) { showLanguages.toggle() }
+                withAnimation(.easeInOut(duration: 0.14)) { showLanguages.toggle() }
             } label: {
-                HStack(spacing: 4) {
+                HStack(spacing: 3) {
                     Text(target.title)
-                        .font(.system(size: 12.5, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(ink.opacity(0.85))
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 8, weight: .semibold))
+                        .font(.system(size: 7.5, weight: .semibold))
                         .foregroundStyle(sub)
                 }
             }
             .buttonStyle(.plain)
 
-            Spacer()
+            Spacer(minLength: 0)
 
             if busy {
                 ProgressView()
-                    .scaleEffect(0.6)
+                    .scaleEffect(0.55)
                     .tint(sub)
+                    .padding(.trailing, 2)
+            }
+
+            iconButton("doc.on.clipboard") {
+                let s = UIPasteboard.general.string ?? ""
+                guard !s.isEmpty else {
+                    errorText = "剪贴板是空的"
+                    return
+                }
+                draft = s
+                scheduleTranslate()
+            }
+
+            iconButton("text.cursor") {
+                let s = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !s.isEmpty else {
+                    errorText = "输入框里还没有文字"
+                    return
+                }
+                draft = s
+                scheduleTranslate()
             }
 
             Button {
                 onClose()
             } label: {
                 Text("收起")
-                    .font(.system(size: 12))
+                    .font(.system(size: 11.5))
                     .foregroundStyle(sub)
+                    .padding(.leading, 4)
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 14)
-        .frame(height: 38)
+        .padding(.horizontal, 12)
+        .frame(height: 30)
+    }
+
+    private func iconButton(_ symbol: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Color.white.opacity(0.6))
+                .frame(width: 26, height: 26)
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: 输入
 
-    private var inputBox: some View {
-        HStack(alignment: .top, spacing: 8) {
+    private var inputRow: some View {
+        HStack(spacing: 6) {
             Text(draft.isEmpty ? "输入要翻译的内容" : draft)
-                .font(.system(size: 13.5))
-                .foregroundStyle(draft.isEmpty ? Color.white.opacity(0.28) : ink.opacity(0.92))
-                .lineLimit(3)
+                .font(.system(size: 13))
+                .foregroundStyle(draft.isEmpty ? Color.white.opacity(0.26) : ink.opacity(0.92))
+                .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 9)
-                .background(Color(white: 0.19), in: RoundedRectangle(cornerRadius: 6))
+                .padding(.horizontal, 9)
+                .frame(height: 34)
+                .background(Color(white: 0.185), in: RoundedRectangle(cornerRadius: 5))
 
             if !draft.isEmpty {
                 Button {
@@ -149,95 +174,62 @@ struct TranslatePanel: View {
                     busy = false
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(.white.opacity(0.25))
+                        .font(.system(size: 14))
+                        .foregroundStyle(.white.opacity(0.22))
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 8)
+                .padding(.trailing, 6)
             }
         }
+        .padding(.leading, 12)
+        .padding(.top, 4)
     }
 
-    private var actionRow: some View {
-        HStack(spacing: 8) {
-            chip("剪贴板", icon: "doc.on.clipboard") {
-                let s = UIPasteboard.general.string ?? ""
-                guard !s.isEmpty else {
-                    errorText = "剪贴板是空的"
-                    return
-                }
-                draft = s
-                scheduleTranslate()
-            }
-            chip("已输入内容", icon: "text.cursor") {
-                let s = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !s.isEmpty else {
-                    errorText = "输入框里还没有文字"
-                    return
-                }
-                draft = s
-                scheduleTranslate()
-            }
-            Spacer(minLength: 0)
-            if !busy && !draft.isEmpty {
-                chip("重新翻译", icon: "arrow.triangle.2.circlepath") {
-                    runTranslate()
-                }
-            }
-        }
-    }
-
-    private func chip(_ title: String, icon: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Image(systemName: icon).font(.system(size: 10))
-                Text(title).font(.system(size: 11.5))
-            }
-            .foregroundStyle(Color.white.opacity(0.7))
-            .padding(.horizontal, 9)
-            .frame(height: 26)
-            .background(Color(white: 0.2), in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
+    // MARK: 结果
 
     @ViewBuilder
-    private var resultBox: some View {
+    private var resultRow: some View {
         if let errorText {
             Text(errorText)
-                .font(.system(size: 11))
-                .foregroundStyle(Color.red.opacity(0.85))
+                .font(.system(size: 10.5))
+                .foregroundStyle(Color.red.opacity(0.8))
+                .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 2)
+                .padding(.horizontal, 12)
+                .padding(.top, 4)
         } else if !result.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
                 Text(result)
-                    .font(.system(size: 13.5))
-                    .foregroundStyle(ink)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(ink.opacity(0.95))
+                    .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 10) {
-                    Spacer()
-                    Button {
-                        UIPasteboard.general.string = result
-                    } label: {
-                        Text("复制").font(.system(size: 11.5)).foregroundStyle(sub)
-                    }
-                    .buttonStyle(.plain)
-                    Button {
-                        onInsert(result)
-                    } label: {
-                        Text("插入")
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 12)
-                            .frame(height: 26)
-                            .background(WX.green, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
+
+                Button {
+                    UIPasteboard.general.string = result
+                } label: {
+                    Text("复制")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(sub)
+                        .frame(width: 32, height: 24)
                 }
+                .buttonStyle(.plain)
+
+                Button {
+                    onInsert(result)
+                } label: {
+                    Text("插入")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .frame(height: 24)
+                        .background(WX.green, in: Capsule())
+                }
+                .buttonStyle(.plain)
             }
-            .padding(10)
-            .background(Color(white: 0.185), in: RoundedRectangle(cornerRadius: 8))
+            .padding(.leading, 12)
+            .padding(.trailing, 10)
+            .padding(.top, 5)
         }
     }
 
