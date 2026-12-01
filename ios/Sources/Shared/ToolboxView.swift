@@ -1,10 +1,16 @@
 import SwiftUI
 
+/// 工具箱图标的两种形态：SF Symbol 或文字（如「繁」「AI」）。
+enum ToolboxGlyph {
+    case symbol(String)
+    case text(String)
+}
+
 /// 键盘工具箱里的动作
 enum ToolboxAction: String, Identifiable {
-    case voice, emoji, layout, toolbar, clipboard, phrases, handwriting, recorder
-    case translate, poster, fontFilter, adjust, clean, expressive, askAI, traditional
     case oneHand, miniProgram
+    case translate, poster, fontFilter, adjust, clean, expressive, askAI, traditional
+    case voice, emoji, layout, toolbar, clipboard, phrases, handwriting, recorder
 
     var id: String { rawValue }
 
@@ -31,33 +37,34 @@ enum ToolboxAction: String, Identifiable {
         }
     }
 
-    var icon: String {
+    var glyph: ToolboxGlyph {
         switch self {
-        case .voice:       return "mic"
-        case .emoji:       return "face.smiling"
-        case .layout:      return "keyboard"
-        case .toolbar:     return "slider.horizontal.3"
-        case .clipboard:   return "doc.on.clipboard"
-        case .phrases:     return "text.bubble"
-        case .handwriting: return "pencil.tip.crop.circle"
-        case .recorder:    return "waveform"
-        case .translate:   return "character.book.closed"
-        case .poster:      return "photo.on.rectangle.angled"
-        case .fontFilter:  return "textformat"
-        case .adjust:      return "arrow.up.and.down.and.arrow.left.and.right"
-        case .clean:       return "wand.and.stars"
-        case .expressive:  return "sparkles"
-        case .askAI:       return "cpu"
-        case .traditional: return "textformat.abc"
-        case .oneHand:     return "hand.point.up.left"
-        case .miniProgram: return "square.grid.2x2"
+        case .voice:       return .symbol("mic")
+        case .emoji:       return .symbol("face.smiling")
+        case .layout:      return .symbol("keyboard")
+        case .toolbar:     return .symbol("arrow.up.left.and.arrow.down.right")
+        case .clipboard:   return .symbol("doc.on.clipboard")
+        case .phrases:     return .symbol("shippingbox")
+        case .handwriting: return .symbol("scribble")
+        case .recorder:    return .symbol("waveform")
+        case .translate:   return .symbol("character.bubble")
+        case .poster:      return .symbol("photo")
+        case .fontFilter:  return .symbol("textformat.italic")
+        case .adjust:      return .symbol("arrow.up.and.down.and.arrow.left.and.right")
+        case .clean:       return .symbol("wand.and.stars")
+        case .expressive:  return .symbol("sparkles")
+        case .askAI:       return .text("AI")
+        case .traditional: return .text("繁")
+        case .oneHand:     return .symbol("hand.point.up.left")
+        case .miniProgram: return .symbol("cube")
         }
     }
 
+    /// 三页顺序与截图一致：第一页两个高频开关，第二页创作类，第三页输入类。
     static let pages: [[ToolboxAction]] = [
-        [.voice, .emoji, .layout, .toolbar, .clipboard, .phrases, .handwriting, .recorder],
+        [.oneHand, .miniProgram],
         [.translate, .poster, .fontFilter, .adjust, .clean, .expressive, .askAI, .traditional],
-        [.oneHand, .miniProgram]
+        [.voice, .emoji, .layout, .toolbar, .clipboard, .phrases, .handwriting, .recorder]
     ]
 }
 
@@ -66,9 +73,13 @@ struct ToolboxView: View {
     var onSelect: (ToolboxAction) -> Void
     var onClose: () -> Void
     var onSettings: () -> Void
+    var onAirDrop: () -> Void = {}
 
     @State private var page = 0
-    private let tint = Theme.load().tint
+
+    private let cardBG = Color(white: 0.215)
+    private let ink = Color.white.opacity(0.9)
+    private let sub = Color.white.opacity(0.55)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -82,93 +93,105 @@ struct ToolboxView: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
 
             pageDots
-                .padding(.bottom, 10)
+                .padding(.bottom, 12)
         }
-        .background(Color(.systemBackground))
+        .background(Color(white: 0.11).ignoresSafeArea())
+        .preferredColorScheme(.dark)
     }
 
     private var header: some View {
         HStack(spacing: 10) {
             Button(action: onClose) {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                Image(systemName: "chevron.up")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(ink)
                     .frame(width: 34, height: 34)
-                    .background(Color(.secondarySystemBackground), in: Circle())
+                    .background(Color(white: 0.2), in: Circle())
             }
             .buttonStyle(.plain)
 
-            Spacer()
+            Spacer(minLength: 0)
 
-            Button {
-                onSelect(.translate)
-            } label: {
+            Button(action: onAirDrop) {
                 HStack(spacing: 5) {
                     Image(systemName: "paperplane")
+                        .font(.system(size: 11, weight: .regular))
                     Text("隔空传送")
+                        .font(.system(size: 12))
                 }
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 12)
-                .frame(height: 30)
-                .background(Color(.secondarySystemBackground), in: Capsule())
+                .foregroundStyle(sub)
+                .padding(.horizontal, 13)
+                .frame(height: 32)
+                .background(Color(white: 0.18), in: Capsule())
             }
             .buttonStyle(.plain)
 
             Button(action: onSettings) {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(sub)
                     .frame(width: 34, height: 34)
-                    .background(Color(.secondarySystemBackground), in: Circle())
+                    .background(Color(white: 0.18), in: Circle())
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 14)
         .padding(.top, 10)
-        .padding(.bottom, 4)
+        .padding(.bottom, 2)
     }
 
     private func grid(_ items: [ToolboxAction]) -> some View {
-        let cols = [GridItem(.flexible(), spacing: 8),
-                    GridItem(.flexible(), spacing: 8),
-                    GridItem(.flexible(), spacing: 8),
-                    GridItem(.flexible(), spacing: 8)]
-        return ScrollView {
+        let cols = Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
+        return ScrollView(showsIndicators: false) {
             LazyVGrid(columns: cols, spacing: 14) {
                 ForEach(items) { item in
                     Button {
                         onSelect(item)
                     } label: {
-                        VStack(spacing: 7) {
-                            Image(systemName: item.icon)
-                                .font(.system(size: 19, weight: .regular))
-                                .foregroundStyle(.primary)
-                                .frame(width: 54, height: 54)
-                                .background(Color(.secondarySystemBackground),
-                                            in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                        VStack(spacing: 9) {
+                            glyphView(item.glyph)
+                                .frame(height: 24)
                             Text(item.title)
                                 .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(ink.opacity(0.85))
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.8)
+                                .minimumScaleFactor(0.75)
                         }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 82)
+                        .background(cardBG, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 14)
-            .padding(.top, 8)
+            .padding(.top, 10)
+        }
+    }
+
+    @ViewBuilder
+    private func glyphView(_ glyph: ToolboxGlyph) -> some View {
+        switch glyph {
+        case .symbol(let name):
+            Image(systemName: name)
+                .font(.system(size: 21, weight: .regular))
+                .foregroundStyle(ink)
+        case .text(let t):
+            Text(t)
+                .font(.system(size: t.count > 1 ? 16 : 19, weight: .medium))
+                .foregroundStyle(ink)
         }
     }
 
     private var pageDots: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 6) {
             ForEach(0..<ToolboxAction.pages.count, id: \.self) { i in
                 Circle()
-                    .fill(i == page ? Color(uiColor: tint) : Color.secondary.opacity(0.28))
-                    .frame(width: 6, height: 6)
-                    .onTapGesture { page = i }
+                    .fill(Color.white.opacity(i == page ? 0.9 : 0.22))
+                    .frame(width: 5, height: 5)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
+                    .onTapGesture { withAnimation(.easeInOut(duration: 0.18)) { page = i } }
             }
         }
     }

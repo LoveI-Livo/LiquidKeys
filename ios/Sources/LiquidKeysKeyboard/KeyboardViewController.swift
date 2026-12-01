@@ -21,6 +21,8 @@ final class KeyboardViewController: UIInputViewController {
     private let candidatesView = CandidatesView()
     private let keysContainer = UIView()
     private let floatingBar = FloatingBarView()
+    private let mainStack = UIStackView()
+    private var panelHost: UIHostingController<AnyView>?
     private var keysHeightConstraint: NSLayoutConstraint?
     private var stackLeading: NSLayoutConstraint?
     private var stackTrailing: NSLayoutConstraint?
@@ -95,7 +97,8 @@ final class KeyboardViewController: UIInputViewController {
         backgroundView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(backgroundView)
 
-        let stack = UIStackView(arrangedSubviews: [topBar, candidatesView, keysContainer])
+        let stack = mainStack
+        [topBar, candidatesView, keysContainer].forEach { stack.addArrangedSubview($0) }
         stack.axis = .vertical
         stack.spacing = 6
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -139,7 +142,7 @@ final class KeyboardViewController: UIInputViewController {
 
         topBar.onBrand = { [weak self] in self?.openToolbox() }
         topBar.onMic = { [weak self] in self?.toggleDictation() }
-        topBar.onLanguage = { [weak self] in self?.toggleLanguage() }
+        topBar.onLanguage = { [weak self] in self?.openTranslatePanel() }
         topBar.onLayout = { [weak self] in self?.openKeyboardSwitcher() }
         topBar.onClipboard = { [weak self] in self?.openClipboard() }
 
@@ -608,27 +611,68 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: - 键盘内设置（不依赖 App Group）
 
-    /// 工具箱（三页图标面板），对齐微信输入法的「定制工具栏」入口
+    /// 工具箱（三页图标面板），直接替换键区显示，动作完成或收起后回到键盘
     private func openToolbox() {
         let root = ToolboxView(onSelect: { [weak self] action in
             guard let self else { return }
-            self.dismiss(animated: true) {
-                self.perform(action)
-            }
+            self.hidePanel(completion: { self.perform(action) })
         }, onClose: { [weak self] in
-            self?.dismiss(animated: true)
+            self?.hidePanel()
         }, onSettings: { [weak self] in
             guard let self else { return }
-            self.dismiss(animated: true) { self.openQuickSettings() }
+            self.hidePanel(completion: { self.openQuickSettings() })
+        }, onAirDrop: { [weak self] in
+            guard let self else { return }
+            self.hidePanel(completion: { self.toast("隔空传送：在 LiquidKeys App 里打开「换机助手」扫码连接") })
         })
-        let host = UIHostingController(rootView: root)
-        host.modalPresentationStyle = .pageSheet
-        if let sheet = host.sheetPresentationController {
-            sheet.detents = [.medium()]
-            sheet.prefersGrabberVisible = false
-            sheet.preferredCornerRadius = 22
+        showPanel(root)
+    }
+
+    /// 在键区上覆盖一层 SwiftUI 面板（工具箱 / 边写边译），不弹 sheet
+    private func showPanel<Content: View>(_ content: Content) {
+        hidePanel()
+        let host = UIHostingController(rootView: AnyView(content))
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        host.view.backgroundColor = .clear
+        addChild(host)
+        view.addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            host.view.topAnchor.constraint(equalTo: view.topAnchor),
+            host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+        host.didMove(toParent: self)
+        panelHost = host
+        mainStack.isHidden = true
+        floatingBar.isHidden = true
+    }
+
+    private func hidePanel(completion: (() -> Void)? = nil) {
+        guard let host = panelHost else {
+            completion?()
+            return
         }
-        present(host, animated: true)
+        host.willMove(toParent: nil)
+        host.view.removeFromSuperview()
+        host.removeFromParent()
+        panelHost = nil
+        mainStack.isHidden = false
+        floatingBar.isHidden = !config.floatingBar
+        completion?()
+    }
+
+    /// 边写边译：键盘内面板，取已输入内容或剪贴板，自动翻译后插入
+    private func openTranslatePanel() {
+        let seed = contextBefore
+        let root = TranslatePanel(sourceText: seed, onInsert: { [weak self] text in
+            guard let self else { return }
+            self.insertConverted(text)
+            self.hidePanel()
+        }, onClose: { [weak self] in
+            self?.hidePanel()
+        })
+        showPanel(root)
     }
 
     private func perform(_ action: ToolboxAction) {
@@ -662,9 +706,7 @@ final class KeyboardViewController: UIInputViewController {
             toast("AI 录音笔请在 LiquidKeys App 内使用")
 
         case .translate:
-            presentSheet(TranslateView(initialText: contextBefore) { [weak self] text in
-                self?.insertConverted(text)
-            })
+            openTranslatePanel()
 
         case .poster:
             presentSheet(PosterView(initialText: contextBefore))

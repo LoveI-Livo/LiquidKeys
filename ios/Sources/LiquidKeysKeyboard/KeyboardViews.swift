@@ -84,9 +84,8 @@ final class TopBarView: UIView {
         brandButton.setImage(UIImage(systemName: "keyboard.fill", withConfiguration: icon), for: .normal)
         brandButton.tintColor = tint
 
-        langButton.setTitle(english ? "英" : "中", for: .normal)
-        langButton.setTitleColor(Theme.primaryText(for: traits), for: .normal)
-        langButton.titleLabel?.font = .systemFont(ofSize: 15, weight: .semibold)
+        langButton.setImage(UIImage(systemName: "character.bubble", withConfiguration: icon), for: .normal)
+        langButton.tintColor = Theme.primaryText(for: traits)
 
         layoutButton.setImage(UIImage(systemName: "rectangle.grid.3x2", withConfiguration: icon), for: .normal)
         layoutButton.tintColor = Theme.primaryText(for: traits)

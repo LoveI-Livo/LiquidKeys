@@ -106,17 +106,24 @@ enum AIService {
 }
 
 enum TargetLanguage: String, CaseIterable, Identifiable {
-    case english, japanese, korean, german, french, russian, simplified, traditional
+    case english, spanish, french, german, portuguese, russian, japanese, korean
+    case italian, thai, vietnamese, arabic, simplified, traditional
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .english:     return "英文"
+        case .english:     return "英语"
+        case .spanish:     return "西班牙语"
+        case .french:      return "法语"
+        case .german:      return "德语"
+        case .portuguese:  return "葡萄牙语"
+        case .russian:     return "俄语"
         case .japanese:    return "日语"
         case .korean:      return "韩语"
-        case .german:      return "德语"
-        case .french:      return "法语"
-        case .russian:     return "俄语"
+        case .italian:     return "意大利语"
+        case .thai:        return "泰语"
+        case .vietnamese:  return "越南语"
+        case .arabic:      return "阿拉伯语"
         case .simplified:  return "简体中文"
         case .traditional: return "繁体中文"
         }
@@ -124,14 +131,26 @@ enum TargetLanguage: String, CaseIterable, Identifiable {
     var code: String {
         switch self {
         case .english:     return "en"
+        case .spanish:     return "es"
+        case .french:      return "fr"
+        case .german:      return "de"
+        case .portuguese:  return "pt"
+        case .russian:     return "ru"
         case .japanese:    return "ja"
         case .korean:      return "ko"
-        case .german:      return "de"
-        case .french:      return "fr"
-        case .russian:     return "ru"
+        case .italian:     return "it"
+        case .thai:        return "th"
+        case .vietnamese:  return "vi"
+        case .arabic:      return "ar"
         case .simplified:  return "zh-CN"
         case .traditional: return "zh-TW"
         }
+    }
+
+    /// 翻译面板横条里的顺序，对齐微信输入法的语言排列。
+    static var inputCases: [TargetLanguage] {
+        [.english, .spanish, .french, .german, .portuguese, .russian, .japanese,
+         .korean, .italian, .thai, .vietnamese, .arabic, .simplified, .traditional]
     }
 }
 
