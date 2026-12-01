@@ -706,7 +706,7 @@ class LiquidKeysService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        if (!::content.isInitialized || !::column.isInitialized) return
+        if (!::content.isInitialized || !::column.isInitialized || !::candidateBar.isInitialized) return
         prefs.reload()
         strip?.let { column.removeView(it) }
         strip = null
