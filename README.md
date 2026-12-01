@@ -96,16 +96,14 @@ Android 的 `InputMethodService` 可直接调用 `SpeechRecognizer` 录音，系
 
 ## 下载与安装
 
-所有产物都在 [Releases v1.1.0](https://github.com/LoveI-Livo/LiquidKeys/releases/tag/v1.1.0)：
+所有产物都在 [Releases](https://github.com/LoveI-Livo/LiquidKeys/releases)：
 
 | 文件 | 说明 | 能否直接安装 |
 |------|------|--------------|
-| `LiquidKeys-v1.1.0-android-release.apk` | Android 正式包（4.6 MB，自签名） | ✅ 下载即可装 |
+| `LiquidKeys-v1.5.1-ios-unsigned.ipa` | **iOS 未签名包**（4.6 MB，arm64，iOS 16+，含键盘扩展与图标） | ⚠️ 需自签后安装 |
+| `ios-source.zip` | **iOS 源码包**（XcodeGen 工程 + 文档） | — |
+| `LiquidKeys-v1.1.0-android-release.apk` | Android 正式包（4.6 MB，自签名，末次 Android 构建） | ✅ 下载即可装 |
 | `LiquidKeys-v1.1.0-android-debug.apk` | Android 调试包 | ✅ 可装 |
-| `LiquidKeys-v1.1.0-ios-unsigned.ipa` | **iOS 未签名包**（3.8 MB，arm64，含键盘扩展与图标） | ⚠️ 需自签后安装 |
-| `LiquidKeys-v1.1.0-source.zip` | **全量源码**（iOS + Android + 文档） | — |
-| `LiquidKeys-v1.1.0-ios-source.zip` | **iOS 源码单独包** | — |
-| `LiquidKeys-v1.1.0-android-source.zip` | **Android 源码单独包** | — |
 
 ### Android 安装
 
@@ -119,7 +117,7 @@ Android 的 `InputMethodService` 可直接调用 `SpeechRecognizer` 录音，系
 
 **iOS 没有「下载即装」的安装包。** Apple 要求每个应用必须用开发者证书签名并与设备绑定，本项目作为个人开源项目无法提供通用签名。
 
-仓库已提供由 GitHub Actions 在 macOS 上真实编译产出的未签名包 [`LiquidKeys-v1.1.0-ios-unsigned.ipa`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.1.0/LiquidKeys-v1.1.0-ios-unsigned.ipa)（arm64，主 App + 键盘扩展，最低 iOS 16.0）。你只需用自己的 Apple ID 给它签一次名，即可装上 iPhone。
+仓库已提供由 GitHub Actions 在 macOS 上真实编译产出的未签名包 [`LiquidKeys-v1.5.1-ios-unsigned.ipa`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.5.1/LiquidKeys-v1.5.1-ios-unsigned.ipa)（arm64，主 App + 键盘扩展，最低 iOS 16.0）。你只需用自己的 Apple ID 给它签一次名，即可装上 iPhone。
 
 详细步骤见 **[docs/IPA-INSTALL.md](docs/IPA-INSTALL.md)**；构建环境问题见 **[docs/IOS-BUILD-TROUBLESHOOTING.md](docs/IOS-BUILD-TROUBLESHOOTING.md)**；也可用根目录 `codemagic.yaml` 在 Codemagic 上云端构建。
 
