@@ -30,9 +30,10 @@ struct QuickSettingsView: View {
                 }
 
                 Section {
-                    Toggle("顶部数字行", isOn: $config.showNumberRow)
+                    Toggle("数字角标", isOn: $config.showNumberRow)
+                    Toggle("简洁键帽", isOn: $config.flatKeys)
                     Toggle("悬浮底栏", isOn: $config.floatingBar)
-                    Toggle("空闲时显示表情", isOn: $config.showEmojiRow)
+                    Toggle("按键气泡", isOn: $config.keyBubble)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("候选字大小 \(Int(config.candidateFontSize))")
                             .font(.footnote)
@@ -45,6 +46,8 @@ struct QuickSettingsView: View {
                     }
                 } header: {
                     Text("布局和显示")
+                } footer: {
+                    Text("数字角标：Q 键左上角显示 1，上滑字母键可直接输入数字。")
                 }
 
                 Section {
@@ -94,7 +97,10 @@ struct QuickSettingsView: View {
                             .font(.footnote)
                         Slider(value: $config.cornerRadius, in: 4...24)
                     }
-                    Toggle("按键液态玻璃质感", isOn: $config.keyLiquid)
+                    Toggle("按键液态玻璃质感", isOn: Binding(
+                        get: { !config.flatKeys },
+                        set: { config.flatKeys = !$0 }
+                    ))
                 } header: {
                     Text("外观")
                 }

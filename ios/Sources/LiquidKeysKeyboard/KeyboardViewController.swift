@@ -7,7 +7,7 @@ import SwiftUI
 private let log = Logger(subsystem: "com.liquidkeys.keyboard", category: "keyboard")
 
 /// LiquidKeys 键盘主控制器。
-/// 视觉：全套液态玻璃（背景渐变 + 玻璃键 + 玻璃候选栏 + 玻璃反馈面板）。
+/// 视觉：简洁实心键帽 + 胶囊工具条（对齐微信输入法的克制风格），可切回液态玻璃。
 /// 语音：隐形 WKWebView（WebKit 进程采集麦克风）-> 16kHz PCM -> Apple Speech，
 ///       全程不跳出当前 App（无跳转语音输入）。
 final class KeyboardViewController: UIInputViewController {
@@ -21,15 +21,17 @@ final class KeyboardViewController: UIInputViewController {
     private let candidatesView = CandidatesView()
     private let keysContainer = UIView()
     private let floatingBar = FloatingBarView()
-    private var barHeightConstraint: NSLayoutConstraint?
-    private var stackBottomToBar: NSLayoutConstraint?
-    private var stackBottomToView: NSLayoutConstraint?
+    private var keysHeightConstraint: NSLayoutConstraint?
+    private var stackLeading: NSLayoutConstraint?
+    private var stackTrailing: NSLayoutConstraint?
+    private var stackNarrowWidth: NSLayoutConstraint?
 
     // 状态
     private var page: KeyboardPage = KeyboardLayout.letters(shifted: false, capsLock: false)
     private var mode: Mode = .letters
     private var shifted = false
     private var capsLock = false
+    private var english = false           // 中 / 英
     private var composing = ""            // 当前拼音串
     private var candidateList: [String] = []
 
@@ -46,7 +48,7 @@ final class KeyboardViewController: UIInputViewController {
     private var insertedPartial = ""
     private var isDictating = false
 
-    private var keyHeightConstraint: NSLayoutConstraint?
+    private var heightConstraint: NSLayoutConstraint?
 
     /// 当前是否横屏（键盘高度需要压缩，避免遮挡输入区）
     private var isLandscape: Bool {
@@ -66,11 +68,8 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         backgroundView.updateGradient(style: config.backgroundStyle, traits: traitCollection)
-        let rows = 4 + (config.layoutMode == .qwerty && config.showNumberRow ? 1 : 0)
-        let keyH = CGFloat(config.keyHeight * (isLandscape ? 0.86 : 1))
-        let barH: CGFloat = config.floatingBar ? 48 : 0
-        let h = keyH * CGFloat(rows) + CGFloat(rows - 1) * 8 + 32 + 40 + barH + 26
-        keyHeightConstraint?.constant = max(216, h)
+        applyOneHand()
+        updateHeight()
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -99,21 +98,29 @@ final class KeyboardViewController: UIInputViewController {
         stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
 
-        let hc = view.heightAnchor.constraint(equalToConstant: 260)
+        let hc = view.heightAnchor.constraint(equalToConstant: 300)
         hc.priority = .defaultHigh
         hc.isActive = true
-        keyHeightConstraint = hc
+        heightConstraint = hc
 
         floatingBar.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(floatingBar)
-        let bh = floatingBar.heightAnchor.constraint(equalToConstant: 46)
-        barHeightConstraint = bh
         NSLayoutConstraint.activate([
             floatingBar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 10),
             floatingBar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -10),
             floatingBar.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -8),
-            bh,
+            floatingBar.heightAnchor.constraint(equalToConstant: 40),
         ])
+
+        let kh = keysContainer.heightAnchor.constraint(equalToConstant: 200)
+        keysHeightConstraint = kh
+
+        let sl = stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 3)
+        let st = stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -3)
+        let sn = stack.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.78)
+        stackLeading = sl
+        stackTrailing = st
+        stackNarrowWidth = sn
 
         NSLayoutConstraint.activate([
             backgroundView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -121,18 +128,19 @@ final class KeyboardViewController: UIInputViewController {
             backgroundView.topAnchor.constraint(equalTo: view.topAnchor),
             backgroundView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
-            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 3),
-            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -3),
             stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 4),
-            stack.bottomAnchor.constraint(equalTo: floatingBar.topAnchor, constant: -6),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: floatingBar.topAnchor, constant: -4),
+            sl, st,
+            kh,
         ])
 
+        topBar.onBrand = { [weak self] in self?.openToolbox() }
         topBar.onMic = { [weak self] in self?.toggleDictation() }
-        topBar.onFeedback = { [weak self] in self?.openFeedback() }
-        topBar.onGlobe = { [weak self] in self?.advanceToNextInputMode() }
-        topBar.onSettings = { [weak self] in self?.openQuickSettings() }
+        topBar.onLanguage = { [weak self] in self?.toggleLanguage() }
+        topBar.onLayout = { [weak self] in self?.cycleLayout() }
+        topBar.onClipboard = { [weak self] in self?.openClipboard() }
+
         candidatesView.onPick = { [weak self] word in self?.commitCandidate(word) }
-        candidatesView.onPickPinyin = { [weak self] text in self?.commitRaw(text) }
 
         floatingBar.onMic = { [weak self] in self?.toggleDictation() }
         floatingBar.onEmoji = { [weak self] in self?.showEmoji() }
@@ -141,14 +149,41 @@ final class KeyboardViewController: UIInputViewController {
         floatingBar.onSettings = { [weak self] in self?.openQuickSettings() }
     }
 
+    /// 键盘总高度：工具条 + 候选栏 + 键区 + 悬浮栏，键高恒定，候选栏出现时整体抬高
+    private func updateHeight() {
+        let keyH = CGFloat(config.keyHeight * (isLandscape ? 0.86 : 1))
+        let rows: CGFloat = 4
+        keysHeightConstraint?.constant = keyH * rows + 24
+
+        let candH: CGFloat = composing.isEmpty ? 0 : 40
+        let bar: CGFloat = config.floatingBar ? (46 + 8) : 8
+        let h = 4 + 46 + 6 + candH + 6 + (keyH * rows + 24) + bar
+        heightConstraint?.constant = h
+    }
+
     private func renderAll() {
         backgroundView.updateGradient(style: config.backgroundStyle, traits: traitCollection)
-        topBar.configure(theme: config, dictating: isDictating)
+        topBar.configure(theme: config, dictating: isDictating, english: english, traits: traitCollection)
         floatingBar.configure(theme: config, dictating: isDictating)
         floatingBar.isHidden = !config.floatingBar
-        barHeightConstraint?.constant = config.floatingBar ? 46 : 0
+        applyOneHand()
         rebuildKeys()
         renderCandidates()
+        updateHeight()
+    }
+
+    /// 单手模式：键盘收窄到 78% 宽度并靠左 / 靠右
+    private func applyOneHand() {
+        guard let sl = stackLeading, let st = stackTrailing, let sn = stackNarrowWidth else { return }
+        if config.oneHand == 1 || config.oneHand == 2 {
+            if st.isActive { st.isActive = false }
+            if !sn.isActive { sn.isActive = true }
+            sl.constant = config.oneHand == 1 ? 3 : max(3, view.bounds.width * 0.22 - 3)
+        } else {
+            if sn.isActive { sn.isActive = false }
+            if !st.isActive { st.isActive = true }
+            sl.constant = 3
+        }
     }
 
     // MARK: - 键盘渲染
@@ -176,23 +211,15 @@ final class KeyboardViewController: UIInputViewController {
             rowStack.distribution = .fill
             rowStack.spacing = 6
             rowStack.translatesAutoresizingMaskIntoConstraints = false
-            let total = row.reduce(0) { $0 + $1.width }
-            var prev: UIView?
             for key in row {
                 let button = KeyButton(key: key, theme: config, traits: traitCollection)
                 button.onTap = { [weak self] in self?.handle(key) }
+                button.onSwipeUp = { [weak self] text in
+                    self?.textDocumentProxy.insertText(text)
+                    self?.playFeedback()
+                }
                 rowStack.addArrangedSubview(button)
-                let w = button.widthAnchor.constraint(equalTo: rowStack.widthAnchor,
-                                                      multiplier: key.width / max(total, 0.001))
-                // 用宽度比例约束
-                let ratio = key.width / total
-                w.isActive = false
-                button.widthRatio = ratio
-                _ = prev
-                prev = button
-                rowStack.setCustomSpacing(6, after: button)
             }
-            // 重新用比例约束
             layoutRow(rowStack, row: row)
             rowsStack.addArrangedSubview(rowStack)
         }
@@ -203,7 +230,8 @@ final class KeyboardViewController: UIInputViewController {
         for (i, sub) in rowStack.arrangedSubviews.enumerated() {
             let ratio = row[i].width / total
             let c = sub.widthAnchor.constraint(equalTo: rowStack.widthAnchor,
-                                               multiplier: ratio, constant: -6*(CGFloat(row.count-1)/CGFloat(row.count)))
+                                               multiplier: ratio,
+                                               constant: -6 * (CGFloat(row.count - 1) / CGFloat(row.count)))
             c.priority = .defaultHigh
             c.isActive = true
         }
@@ -221,13 +249,41 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    // MARK: - 中英 / 布局
+
+    private func toggleLanguage() {
+        english.toggle()
+        composing = ""
+        candidateList = []
+        let wasCaps = shifted
+        shifted = english ? wasCaps : false
+        topBar.configure(theme: config, dictating: isDictating, english: english, traits: traitCollection)
+        rebuildKeys()
+        renderCandidates()
+        updateHeight()
+        playFeedback()
+    }
+
+    private func cycleLayout() {
+        let all = Theme.LayoutMode.allCases
+        let idx = all.firstIndex(of: config.layoutMode) ?? 0
+        config.layoutMode = all[(idx + 1) % all.count]
+        Theme.save(config)
+        composing = ""
+        candidateList = []
+        rebuildKeys()
+        renderCandidates()
+        updateHeight()
+        playFeedback()
+    }
+
     // MARK: - 按键处理
 
     private func handle(_ key: KeyModel) {
         switch key.kind {
         case .character:
             playFeedback()
-            if mode == .letters {
+            if mode == .letters && !english {
                 composing += key.label.lowercased()
                 refreshCandidates()
                 if candidateList.isEmpty && composing.count >= 10 {
@@ -236,7 +292,10 @@ final class KeyboardViewController: UIInputViewController {
             } else {
                 textDocumentProxy.insertText(key.label)
             }
-            if shifted && !capsLock { shifted = false; rebuildKeys() }
+            if shifted && !capsLock {
+                shifted = false
+                if !english { rebuildKeys() }
+            }
 
         case .shift:
             playFeedback()
@@ -271,6 +330,13 @@ final class KeyboardViewController: UIInputViewController {
                 textDocumentProxy.insertText(" ")
             }
 
+        case .comma:
+            playFeedback()
+            textDocumentProxy.insertText(english ? "," : "，")
+
+        case .language:
+            toggleLanguage()
+
         case .numbers:
             playFeedback(); mode = .numbers; rebuildKeys()
         case .symbols:
@@ -283,20 +349,18 @@ final class KeyboardViewController: UIInputViewController {
             advanceToNextInputMode()
         case .mic:
             toggleDictation()
-        case .feedback:
-            openFeedback()
         }
     }
 
     private func commitCandidate(_ word: String) {
         guard !word.isEmpty else { return }
-        textDocumentProxy.insertText(word)
+        textDocumentProxy.insertText(ChineseConverter.convert(word, traditional: config.traditional))
         resetComposing()
         playFeedback()
     }
 
     private func commitRaw(_ text: String) {
-        textDocumentProxy.insertText(text)
+        textDocumentProxy.insertText(ChineseConverter.convert(text, traditional: config.traditional))
         resetComposing()
     }
 
@@ -307,14 +371,13 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func renderCandidates() {
-        if !composing.isEmpty {
-            candidatesView.setPinyin(composing, candidates: candidateList, theme: config, traits: traitCollection)
+        if composing.isEmpty {
+            candidatesView.setCollapsed(true)
         } else {
-            candidatesView.setIdle(emoji: KeyboardLayout.emojiQuickRow, theme: config, traits: traitCollection) { [weak self] e in
-                self?.textDocumentProxy.insertText(e)
-                self?.playFeedback()
-            }
+            candidatesView.setPinyin(composing, candidates: candidateList, theme: config, traits: traitCollection)
+            candidatesView.setCollapsed(false)
         }
+        updateHeight()
     }
 
     // MARK: - 候选刷新（全拼 / 九宫格 / 双拼共用）
@@ -379,10 +442,10 @@ final class KeyboardViewController: UIInputViewController {
         present(host, animated: true)
     }
 
-    // MARK: - 反馈 / 触感
+    // MARK: - 触感
 
     private func playFeedback() {
-        UIDevice.current.playInputClick()
+        if config.keySound { UIDevice.current.playInputClick() }
         if config.haptic {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
@@ -400,6 +463,156 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: - 键盘内设置（不依赖 App Group）
 
+    /// 工具箱（三页图标面板），对齐微信输入法的「定制工具栏」入口
+    private func openToolbox() {
+        let root = ToolboxView(onSelect: { [weak self] action in
+            guard let self else { return }
+            self.dismiss(animated: true) {
+                self.perform(action)
+            }
+        }, onClose: { [weak self] in
+            self?.dismiss(animated: true)
+        }, onSettings: { [weak self] in
+            guard let self else { return }
+            self.dismiss(animated: true) { self.openQuickSettings() }
+        })
+        let host = UIHostingController(rootView: root)
+        host.modalPresentationStyle = .pageSheet
+        if let sheet = host.sheetPresentationController {
+            sheet.detents = [.height(340)]
+            sheet.prefersGrabberVisible = false
+            sheet.preferredCornerRadius = 22
+        }
+        present(host, animated: true)
+    }
+
+    private func perform(_ action: ToolboxAction) {
+        switch action {
+        case .voice:
+            toggleDictation()
+
+        case .emoji:
+            showEmoji()
+
+        case .layout:
+            chooseLayout()
+
+        case .toolbar:
+            openQuickSettings()
+
+        case .clipboard:
+            openClipboard()
+
+        case .phrases:
+            presentSheet(PhrasesView { [weak self] text in
+                self?.insertConverted(text)
+            })
+
+        case .handwriting:
+            presentSheet(HandwritingView { [weak self] text in
+                self?.insertConverted(text)
+            })
+
+        case .recorder:
+            toast("AI 录音笔请在 LiquidKeys App 内使用")
+
+        case .translate:
+            presentSheet(TranslateView(initialText: contextBefore) { [weak self] text in
+                self?.insertConverted(text)
+            })
+
+        case .poster:
+            presentSheet(PosterView(initialText: contextBefore))
+
+        case .fontFilter:
+            presentSheet(FontFilterView(initialText: contextBefore) { [weak self] text in
+                self?.insertConverted(text)
+            })
+
+        case .adjust:
+            presentSheet(KeyboardAdjustView { [weak self] updated in
+                self?.config = updated
+                self?.renderAll()
+            })
+
+        case .clean:
+            presentSheet(TextCleanView(initialText: contextBefore) { [weak self] text in
+                self?.insertConverted(text)
+            })
+
+        case .expressive:
+            presentSheet(ExpressiveView { [weak self] text in
+                self?.textDocumentProxy.insertText(text)
+            })
+
+        case .askAI:
+            presentSheet(AskAIView { [weak self] text in
+                self?.textDocumentProxy.insertText(text)
+            }, height: 520)
+
+        case .traditional:
+            config.traditional.toggle()
+            Theme.save(config)
+            toast(config.traditional ? "已切换为繁体输出" : "已切换为简体输出")
+
+        case .oneHand:
+            config.oneHand = (config.oneHand + 1) % 3
+            Theme.save(config)
+            applyOneHand()
+            let name = config.oneHand == 1 ? "左手" : (config.oneHand == 2 ? "右手" : "关闭")
+            toast("单手模式：\(name)")
+
+        case .miniProgram:
+            toast("小程序暂未开放")
+        }
+    }
+
+    private func chooseLayout() {
+        let sheet = UIAlertController(title: "键盘选择", message: nil, preferredStyle: .actionSheet)
+        for m in Theme.LayoutMode.allCases {
+            sheet.addAction(UIAlertAction(title: m.title, style: .default) { [weak self] _ in
+                guard let self else { return }
+                self.config.layoutMode = m
+                Theme.save(self.config)
+                self.rebuildKeys()
+                self.renderCandidates()
+                self.updateHeight()
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "取消", style: .cancel))
+        if let pop = sheet.popoverPresentationController {
+            pop.sourceView = view
+            pop.sourceRect = CGRect(x: view.bounds.midX, y: 40, width: 1, height: 1)
+        }
+        present(sheet, animated: true)
+    }
+
+    private func presentSheet<V: View>(_ content: V, height: CGFloat? = nil) {
+        let host = UIHostingController(rootView: content)
+        host.modalPresentationStyle = .pageSheet
+        if let sheet = host.sheetPresentationController {
+            if let h = height {
+                sheet.detents = [.height(h), .large()]
+            } else {
+                sheet.detents = [.medium(), .large()]
+            }
+            sheet.prefersGrabberVisible = true
+        }
+        present(host, animated: true)
+    }
+
+    /// 输入框里已有的前文（工具页的默认文本）
+    private var contextBefore: String {
+        textDocumentProxy.documentContextBeforeInput ?? ""
+    }
+
+    /// 按「繁体输入」开关转换后插入
+    private func insertConverted(_ text: String) {
+        textDocumentProxy.insertText(ChineseConverter.convert(text, traditional: config.traditional))
+    }
+
+    private func toast(_ text: String) { setDictationHint(text) }
+
     private func openQuickSettings() {
         let root = QuickSettingsView(config: config) { [weak self] updated in
             guard let self else { return }
@@ -415,23 +628,11 @@ final class KeyboardViewController: UIInputViewController {
         present(host, animated: true)
     }
 
-    // MARK: - 反馈面板
-
-    private func openFeedback() {
-        let vc = FeedbackViewController(theme: config)
-        vc.modalPresentationStyle = .pageSheet
-        if let sheet = vc.sheetPresentationController {
-            sheet.detents = [.medium(), .large()]
-            sheet.prefersGrabberVisible = true
-        }
-        present(vc, animated: true)
-    }
-
     // MARK: - 无跳转语音
 
     private func wireCapture() {
-        capture.onReady = { [weak self] in self?.topBar.setMicEnabled(true) }
-        capture.onStarted = { [weak self] in self?.topBar.setDictationStatus("正在聆听…") }
+        capture.onReady = { _ in }
+        capture.onStarted = { [weak self] in self?.setDictationHint("正在聆听…") }
         capture.onAudio = { [weak self] data, _ in self?.appendAudio(data) }
         capture.onEnded = { [weak self] reason in self?.captureEnded(reason) }
         capture.attach(to: view)
@@ -453,24 +654,24 @@ final class KeyboardViewController: UIInputViewController {
 
     private func startDictation() {
         guard hasFullAccess else {
-            topBar.setDictationStatus("请在设置中开启「允许完全访问」")
+            setDictationHint("请开启「允许完全访问」")
             return
         }
         guard micPermissionGranted else {
-            topBar.setDictationStatus("请先在主 App 授权麦克风")
+            setDictationHint("请先在 App 内授权麦克风")
             return
         }
         guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
-            topBar.setDictationStatus("请先在主 App 授权语音识别")
+            setDictationHint("请先在 App 内授权语音识别")
             return
         }
         guard let recognizer, recognizer.isAvailable else {
-            topBar.setDictationStatus("语音识别暂不可用")
+            setDictationHint("语音识别暂不可用")
             return
         }
         let req = SFSpeechAudioBufferRecognitionRequest()
         req.shouldReportPartialResults = true
-        req.addsPunctuation = true
+        req.addsPunctuation = config.autoPunctuation
         speechRequest = req
         insertedPartial = ""
         speechTask = recognizer.recognitionTask(with: req) { [weak self] result, error in
@@ -478,23 +679,49 @@ final class KeyboardViewController: UIInputViewController {
         }
         capture.start()
         isDictating = true
-        topBar.configure(theme: config, dictating: true)
-        topBar.setDictationStatus("启动麦克风…")
+        topBar.configure(theme: config, dictating: true, english: english, traits: traitCollection)
         playFeedback()
     }
 
     private func stopDictation() {
         isDictating = false
         capture.stop()
-        topBar.configure(theme: config, dictating: false)
-        topBar.setDictationStatus(nil)
+        topBar.configure(theme: config, dictating: false, english: english, traits: traitCollection)
+    }
+
+    /// 语音状态没有独立文案位，这里用轻提示（不遮键盘）
+    private func setDictationHint(_ text: String) {
+        let toast = UILabel()
+        toast.text = text
+        toast.font = .systemFont(ofSize: 12, weight: .medium)
+        toast.textColor = .white
+        toast.textAlignment = .center
+        toast.backgroundColor = UIColor.black.withAlphaComponent(0.72)
+        toast.layer.cornerRadius = 12
+        toast.layer.cornerCurve = .continuous
+        toast.clipsToBounds = true
+        toast.alpha = 0
+        toast.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(toast)
+        NSLayoutConstraint.activate([
+            toast.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            toast.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            toast.heightAnchor.constraint(equalToConstant: 30),
+            toast.widthAnchor.constraint(greaterThanOrEqualToConstant: 140),
+        ])
+        UIView.animate(withDuration: 0.2) { toast.alpha = 1 }
+        UIView.animate(withDuration: 0.3, delay: 1.6) {
+            toast.alpha = 0
+        } completion: { _ in
+            toast.removeFromSuperview()
+        }
     }
 
     private func captureEnded(_ reason: String) {
         speechRequest?.endAudio()
         isDictating = false
-        topBar.configure(theme: config, dictating: false)
-        if reason != "stopped" { topBar.setDictationStatus(reason) }
+        topBar.configure(theme: config, dictating: false, english: english, traits: traitCollection)
+        if reason != "stopped" && reason != "ended" { setDictationHint(reason) }
     }
 
     private func appendAudio(_ data: Data) {
@@ -513,7 +740,6 @@ final class KeyboardViewController: UIInputViewController {
             replacePartial(result.bestTranscription.formattedString)
         } else if let error {
             log.error("speech: \(error.localizedDescription)")
-            if !isDictating { topBar.setDictationStatus("完成") }
         }
     }
 

@@ -9,16 +9,17 @@ enum Theme {
 
     struct Config {
         // 外观
-        var tint: UIColor = .systemBlue          // 强调色（候选词高亮、反馈按钮）
+        var tint: UIColor = .systemGreen         // 强调色（候选词高亮、图标）
         var blurIntensity: CGFloat = 0.86        // 玻璃模糊强度 0...1
-        var cornerRadius: CGFloat = 13           // 按键圆角
+        var cornerRadius: CGFloat = 12           // 按键圆角
         var keyLiquid: Bool = true               // 按键是否使用液态玻璃质感
-        var backgroundStyle: BackgroundStyle = .aurora
+        var flatKeys: Bool = true                // 简洁实心键帽（微信输入法式）
+        var backgroundStyle: BackgroundStyle = .mono
         var keyHeight: CGFloat = 46
 
         // 布局和显示
         var layoutMode: LayoutMode = .qwerty     // 全键盘 / 九宫格 / 双拼
-        var showNumberRow: Bool = false          // 全键盘顶部数字行
+        var showNumberRow: Bool = true           // 数字角标（键帽左上角）
         var candidateFontSize: CGFloat = 19      // 候选字大小
         var floatingBar: Bool = true             // 悬浮底栏
         var showEmojiRow: Bool = true            // 候选栏空闲时显示表情
@@ -40,6 +41,13 @@ enum Theme {
         var fuzzyPinyin: Bool = true             // 模糊拼音
         var autoCapitalize: Bool = true          // 英文首字母大写
         var autoPunctuation: Bool = true         // 语音自动标点
+        var traditional: Bool = false            // 繁体输入
+        var oneHand: Int = 0                     // 单手模式 0 关 / 1 左 / 2 右
+
+        // AI 服务（OpenAI 兼容，留空则只使用离线能力）
+        var aiBaseURL: String = "https://api.openai.com/v1"
+        var aiKey: String = ""
+        var aiModel: String = "gpt-4o-mini"
 
         // 隐私 / 其它
         var clipboardHistory: Bool = true        // 剪贴板历史
@@ -103,6 +111,7 @@ enum Theme {
         if d.object(forKey: "blurIntensity") != nil { c.blurIntensity = CGFloat(d.double(forKey: "blurIntensity")) }
         if d.object(forKey: "cornerRadius") != nil { c.cornerRadius = CGFloat(d.double(forKey: "cornerRadius")) }
         if d.object(forKey: "keyLiquid") != nil { c.keyLiquid = d.bool(forKey: "keyLiquid") }
+        if d.object(forKey: "flatKeys") != nil { c.flatKeys = d.bool(forKey: "flatKeys") }
         if let raw = d.string(forKey: "backgroundStyle"), let style = BackgroundStyle(rawValue: raw) { c.backgroundStyle = style }
         if d.object(forKey: "keySound") != nil { c.keySound = d.bool(forKey: "keySound") }
         if d.object(forKey: "haptic") != nil { c.haptic = d.bool(forKey: "haptic") }
@@ -126,6 +135,11 @@ enum Theme {
         if d.object(forKey: "clipboardHistory") != nil { c.clipboardHistory = d.bool(forKey: "clipboardHistory") }
         if d.object(forKey: "offlineMode") != nil { c.offlineMode = d.bool(forKey: "offlineMode") }
         if d.object(forKey: "spellPlus") != nil { c.spellPlus = d.bool(forKey: "spellPlus") }
+        if d.object(forKey: "traditional") != nil { c.traditional = d.bool(forKey: "traditional") }
+        if d.object(forKey: "oneHand") != nil { c.oneHand = d.integer(forKey: "oneHand") }
+        if let v = d.string(forKey: "aiBaseURL"), !v.isEmpty { c.aiBaseURL = v }
+        if let v = d.string(forKey: "aiKey") { c.aiKey = v }
+        if let v = d.string(forKey: "aiModel"), !v.isEmpty { c.aiModel = v }
         return c
     }
 
@@ -137,6 +151,7 @@ enum Theme {
         d.set(Double(c.blurIntensity), forKey: "blurIntensity")
         d.set(Double(c.cornerRadius), forKey: "cornerRadius")
         d.set(c.keyLiquid, forKey: "keyLiquid")
+        d.set(c.flatKeys, forKey: "flatKeys")
         d.set(c.backgroundStyle.rawValue, forKey: "backgroundStyle")
         d.set(c.keySound, forKey: "keySound")
         d.set(c.haptic, forKey: "haptic")
@@ -160,6 +175,11 @@ enum Theme {
         d.set(c.clipboardHistory, forKey: "clipboardHistory")
         d.set(c.offlineMode, forKey: "offlineMode")
         d.set(c.spellPlus, forKey: "spellPlus")
+        d.set(c.traditional, forKey: "traditional")
+        d.set(c.oneHand, forKey: "oneHand")
+        d.set(c.aiBaseURL, forKey: "aiBaseURL")
+        d.set(c.aiKey, forKey: "aiKey")
+        d.set(c.aiModel, forKey: "aiModel")
     }
 
     // MARK: - 颜色
@@ -184,8 +204,8 @@ enum Theme {
                    UIColor(red: 0.90, green: 0.86, blue: 0.98, alpha: 1).cgColor]
         case .mono:
             return dark
-                ? [UIColor(white: 0.10, alpha: 1).cgColor, UIColor(white: 0.16, alpha: 1).cgColor]
-                : [UIColor(white: 0.96, alpha: 1).cgColor, UIColor(white: 0.90, alpha: 1).cgColor]
+                ? [UIColor(white: 0.11, alpha: 1).cgColor, UIColor(white: 0.14, alpha: 1).cgColor]
+                : [UIColor(white: 0.97, alpha: 1).cgColor, UIColor(white: 0.93, alpha: 1).cgColor]
         case .custom:
             let hex = store.string(forKey: "customColorHex") ?? "#5AC8FA"
             let c = UIColor(hex: hex)
@@ -207,6 +227,21 @@ enum Theme {
     static func specialKeyFill(for traits: UITraitCollection) -> UIColor {
         let dark = traits.userInterfaceStyle == .dark
         return dark ? UIColor(white: 1.0, alpha: 0.06) : UIColor(white: 0.90, alpha: 0.72)
+    }
+
+    /// 简洁实心键帽
+    static func flatKeyFill(for traits: UITraitCollection) -> UIColor {
+        traits.userInterfaceStyle == .dark ? UIColor(white: 0.29, alpha: 1) : .white
+    }
+
+    /// 简洁实心功能键（123 / 换行 / ⌫）
+    static func flatSpecialFill(for traits: UITraitCollection) -> UIColor {
+        traits.userInterfaceStyle == .dark ? UIColor(white: 0.20, alpha: 1) : UIColor(white: 0.93, alpha: 1)
+    }
+
+    /// 顶部圆形/胶囊按钮底色
+    static func chipFill(for traits: UITraitCollection) -> UIColor {
+        traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.13) : UIColor(white: 1, alpha: 0.92)
     }
 
     /// 主文字色

@@ -12,29 +12,65 @@ struct LiquidKeysApp: App {
     }
 }
 
-// MARK: - 根视图（玻璃风格）
+// MARK: - 设置状态（App 内各页共享，改完立刻落盘）
+
+final class SettingsStore: ObservableObject {
+    static let shared = SettingsStore()
+    @Published var config: Theme.Config = Theme.load()
+
+    func save() { Theme.save(config) }
+    func reload() { config = Theme.load() }
+}
+
+// MARK: - 底部导航
+
+enum AppTab: String, CaseIterable, Identifiable {
+    case home, appearance, clipboard, about
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .home:       return "键盘"
+        case .appearance: return "外观"
+        case .clipboard:  return "剪贴板"
+        case .about:      return "关于"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .home:       return "keyboard"
+        case .appearance: return "paintpalette"
+        case .clipboard:  return "doc.on.clipboard"
+        case .about:      return "info.circle"
+        }
+    }
+}
+
+// MARK: - 根视图（悬浮底栏）
 
 struct RootView: View {
-    @State private var selection = 0
+    @State private var tab: AppTab = .home
+    @ObservedObject private var store = SettingsStore.shared
     @ObservedObject private var updates = UpdateService.shared
     @State private var showReleaseNotes = false
 
     var body: some View {
-        TabView(selection: $selection) {
-            OnboardingView()
-                .tabItem { Label("启用", systemImage: "keyboard") }
-                .tag(0)
-            SettingsView()
-                .tabItem { Label("设置", systemImage: "slider.horizontal.3") }
-                .tag(1)
-            FeedbackListView()
-                .tabItem { Label("反馈", systemImage: "bubble.left.and.exclamationmark.bubble.right") }
-                .tag(2)
-            AboutView()
-                .tabItem { Label("关于", systemImage: "info.circle") }
-                .tag(3)
+        ZStack(alignment: .bottom) {
+            GradientBackground()
+
+            Group {
+                switch tab {
+                case .home:       HomeView(tab: $tab)
+                case .appearance: AppearanceView()
+                case .clipboard:  ClipboardTabView()
+                case .about:      AboutView()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            FloatingTabBar(selection: $tab)
         }
-        .tint(Color(uiColor: Theme.load().tint))
+        .tint(Color(uiColor: store.config.tint))
         .sheet(isPresented: $showReleaseNotes) {
             ReleaseNotesSheet(release: ReleaseHistory.current, isAutomatic: true) {
                 updates.markReleaseNotesSeen(ReleaseHistory.current.version)
@@ -42,318 +78,589 @@ struct RootView: View {
             }
         }
         .task {
-            // 首次安装或版本变化后，展示一次当前版本更新内容
-            if updates.shouldPresentReleaseNotes {
-                showReleaseNotes = true
-            }
-            // 自动检查更新（仅检查，不自动下载安装）
-            if updates.autoCheck {
-                await updates.check()
-            }
+            if updates.shouldPresentReleaseNotes { showReleaseNotes = true }
+            if updates.autoCheck { await updates.check() }
         }
     }
 }
 
-// MARK: - 启用引导
-
-struct OnboardingView: View {
-    @State private var micGranted = false
-    @State private var speechGranted = false
+/// 液态玻璃悬浮导航栏
+struct FloatingTabBar: View {
+    @Binding var selection: AppTab
+    @ObservedObject private var store = SettingsStore.shared
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                header
-                stepCard(index: 1, title: "授权麦克风与语音识别",
-                         detail: "点此请求权限，用于键盘内语音输入（全程不跳转）。") {
-                    Button("一键授权") { requestPermissions() }
-                        .buttonStyle(.borderedProminent)
-                }
-                .overlay(alignment: .topTrailing) {
-                    if micGranted && speechGranted {
-                        Image(systemName: "checkmark.seal.fill").foregroundStyle(.green).padding(12)
+        HStack(spacing: 2) {
+            ForEach(AppTab.allCases) { t in
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) { selection = t }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: t.icon)
+                            .font(.system(size: 16, weight: .medium))
+                        if selection == t {
+                            Text(t.title)
+                                .font(.system(size: 13, weight: .semibold))
+                        }
+                    }
+                    .foregroundStyle(selection == t
+                                     ? Color(uiColor: store.config.tint)
+                                     : Color.secondary)
+                    .padding(.horizontal, selection == t ? 15 : 13)
+                    .frame(height: 40)
+                    .background {
+                        if selection == t {
+                            Capsule().fill(Color(uiColor: store.config.tint).opacity(0.16))
+                        }
                     }
                 }
-
-                stepCard(index: 2, title: "添加键盘",
-                         detail: "设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → LiquidKeys") {
-                    Button("打开设置") { openSettings() }
-                        .buttonStyle(.bordered)
-                }
-
-                stepCard(index: 3, title: "开启完全访问",
-                         detail: "点开 LiquidKeys 键盘 → 打开「允许完全访问」。语音输入与玻璃特效需要此项。") {
-                    EmptyView()
-                }
-
-                stepCard(index: 4, title: "开始使用",
-                         detail: "在任意输入框长按地球键切换到 LiquidKeys，即可体验。") {
-                    EmptyView()
-                }
+                .buttonStyle(.plain)
             }
-            .padding(20)
         }
-        .background(GradientBackground())
-        .onAppear(perform: refresh)
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("LiquidKeys").font(.system(size: 34, weight: .bold))
-            Text("液态玻璃 · 无跳转语音输入法").font(.headline).foregroundStyle(.secondary)
-        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.16), lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.15), radius: 18, x: 0, y: 6)
+        .padding(.horizontal, 22)
         .padding(.bottom, 6)
     }
-
-    private func stepCard<C: View>(index: Int, title: String, detail: String, @ViewBuilder action: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                Text("\(index)")
-                    .font(.headline).foregroundStyle(.white)
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(Color(uiColor: Theme.load().tint)))
-                Text(title).font(.headline)
-            }
-            Text(detail).font(.subheadline).foregroundStyle(.secondary)
-            action()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.25), lineWidth: 0.8))
-    }
-
-    private func refresh() {
-        if #available(iOS 17.0, *) {
-            micGranted = AVAudioApplication.shared.recordPermission == .granted
-        } else {
-            micGranted = AVAudioSession.sharedInstance().recordPermission == .granted
-        }
-        speechGranted = SFSpeechRecognizer.authorizationStatus() == .authorized
-    }
-
-    private func requestPermissions() {
-        SFSpeechRecognizer.requestAuthorization { _ in }
-        if #available(iOS 17.0, *) {
-            AVAudioApplication.requestRecordPermission { _ in
-                DispatchQueue.main.async { refresh() }
-            }
-        } else {
-            AVAudioSession.sharedInstance().requestRecordPermission { _ in
-                DispatchQueue.main.async { refresh() }
-            }
-        }
-    }
-
-    private func openSettings() {
-        if let url = URL(string: UIApplication.openSettingsURLString) {
-            UIApplication.shared.open(url)
-        }
-    }
 }
 
-// MARK: - 设置
+// MARK: - 首页（微信输入法式卡片网格）
 
-struct SettingsView: View {
-    @State private var config = Theme.load()
-    @State private var cacheSize: String = "计算中…"
+struct HomeView: View {
+    @Binding var tab: AppTab
+    @ObservedObject private var store = SettingsStore.shared
 
-    var body: some View {
-        Form {
-            Section("外观") {
-                Picker("背景风格", selection: $config.backgroundStyle) {
-                    ForEach(Theme.BackgroundStyle.allCases, id: \.self) { s in
-                        Text(s.title).tag(s)
-                    }
-                }
-                ColorPicker("强调色", selection: Binding(
-                    get: { Color(config.tint) },
-                    set: { config.tint = UIColor($0) }
-                ))
-                VStack(alignment: .leading) {
-                    Text("玻璃模糊强度 \(Int(config.blurIntensity * 100))%")
-                    Slider(value: $config.blurIntensity, in: 0...1)
-                }
-                VStack(alignment: .leading) {
-                    Text("按键圆角 \(Int(config.cornerRadius))")
-                    Slider(value: $config.cornerRadius, in: 4...24)
-                }
-                Toggle("按键液态玻璃质感", isOn: $config.keyLiquid)
-                Toggle("显示表情快捷栏", isOn: $config.showEmojiRow)
-            }
-            Section("按键") {
-                VStack(alignment: .leading) {
-                    Text("按键高度 \(Int(config.keyHeight))")
-                    Slider(value: $config.keyHeight, in: 38...58)
-                }
-                Toggle("按键音", isOn: $config.keySound)
-                Toggle("触感反馈", isOn: $config.haptic)
-                Button("恢复默认设置") {
-                    config = Theme.Config()
-                    Theme.save(config)
-                }.foregroundStyle(.red)
-            }
-            Section("存储") {
-                HStack {
-                    Text("缓存占用")
-                    Spacer()
-                    Text(cacheSize).foregroundStyle(.secondary)
-                }
-                Button("清理缓存") {
-                    CacheManager.clear()
-                    updateCache()
-                }
-                .foregroundStyle(.blue)
-            }
-        }
-        .navigationTitle("设置")
-        .onAppear(perform: updateCache)
-        .onChange(of: config.backgroundStyle) { _ in persist() }
-        .onChange(of: config.tint) { _ in persist() }
-        .onChange(of: config.blurIntensity) { _ in persist() }
-        .onChange(of: config.cornerRadius) { _ in persist() }
-        .onChange(of: config.keyHeight) { _ in persist() }
-        .onChange(of: config.keyLiquid) { _ in persist() }
-        .onChange(of: config.showEmojiRow) { _ in persist() }
-        .onChange(of: config.keySound) { _ in persist() }
-        .onChange(of: config.haptic) { _ in persist() }
+    private var version: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.0"
     }
 
-    private func persist() { Theme.save(config) }
-    private func updateCache() { cacheSize = ByteCountFormatter.string(fromByteCount: CacheManager.size(), countStyle: .file) }
-}
-
-// MARK: - 反馈列表
-
-struct FeedbackListView: View {
-    @State private var items: [FeedbackItem] = []
+    private let columns = [GridItem(.flexible(), spacing: 10),
+                           GridItem(.flexible(), spacing: 10)]
 
     var body: some View {
         NavigationStack {
-            List {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    header
+
+                    sectionLabel("功能")
+                    LazyVGrid(columns: columns, spacing: 10) {
+                        entryCard(icon: "waveform",
+                                  title: "AI 录音笔",
+                                  detail: "实时将录音转为清晰、可分享的内容",
+                                  badge: "NEW") { RecorderPage() }
+                        entryCard(icon: "paperplane",
+                                  title: "隔空传送",
+                                  detail: "跨设备发送文字、图片和文件") { AirDropPage() }
+                    }
+
+                    sectionLabel("设置")
+                    LazyVGrid(columns: columns, spacing: 10) {
+                        entryCard(icon: "textformat.size",
+                                  title: "布局和显示",
+                                  detail: "表情键、数字角标、候选字、高度调节等") { LayoutSettingsPage() }
+                        entryCard(icon: "speaker.wave.2",
+                                  title: "按键效果",
+                                  detail: "声音、触感、按键气泡") { KeyEffectPage() }
+                        entryCard(icon: "slider.horizontal.3",
+                                  title: "定制工具栏",
+                                  detail: "收起键盘等常用功能固定在工具栏") { ToolbarSettingsPage() }
+                        entryCard(icon: "keyboard.badge.ellipsis",
+                                  title: "辅助输入",
+                                  detail: "智能加空格、模糊拼音、英文首字母大写等") { AssistInputPage() }
+                        entryCard(icon: "rectangle.connected.to.line.below",
+                                  title: "跨设备粘贴同步",
+                                  detail: "文字、图片跨设备粘贴，词库同步") { SyncPage() }
+                        entryCard(icon: "doc.on.clipboard",
+                                  title: "剪贴板",
+                                  detail: "快速使用复制内容") { ClipboardPage() }
+                        entryCard(icon: "keyboard",
+                                  title: "键盘管理",
+                                  detail: "全键盘、九宫格、双拼") { KeyboardManagePage() }
+                        entryCard(icon: "mic.badge.plus",
+                                  title: "语音转文字",
+                                  detail: "设置语音免跳转方式") { VoiceSettingsPage() }
+                        entryCard(icon: "pencil.and.outline",
+                                  title: "拼写 Plus",
+                                  detail: "智能拼写、表情、颜文字等智能推荐") { SpellPlusPage() }
+                        entryCard(icon: "airplane",
+                                  title: "单机模式",
+                                  detail: "无需联网，纯本地使用") { OfflinePage() }
+                        entryCard(icon: "cpu",
+                                  title: "AI 服务",
+                                  detail: "配置翻译与问 AI 的接口") { AISettingsPage() }
+                        entryCard(icon: "info.circle",
+                                  title: "关于",
+                                  detail: "版本记录、检测更新、免责声明") { AboutPage() }
+                    }
+
+                    footer
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 96)
+            }
+            .navigationBarHidden(true)
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "keyboard.fill")
+                .font(.system(size: 19, weight: .medium))
+                .foregroundStyle(.white)
+                .frame(width: 38, height: 38)
+                .background(
+                    LinearGradient(colors: [Color(uiColor: store.config.tint),
+                                            Color(uiColor: store.config.tint).opacity(0.62)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+                )
+            Text("LiquidKeys")
+                .font(.system(size: 19, weight: .bold))
+            Spacer()
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func sectionLabel(_ s: String) -> some View {
+        Text(s)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .padding(.top, 10)
+            .padding(.bottom, 2)
+    }
+
+    private func entryCard<D: View>(icon: String, title: String, detail: String,
+                                    badge: String? = nil,
+                                    @ViewBuilder destination: @escaping () -> D) -> some View {
+        NavigationLink {
+            destination()
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: icon)
+                        .font(.system(size: 18, weight: .regular))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    if let badge {
+                        Text(badge)
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(Color.red, in: Capsule())
+                    }
+                }
+                Spacer(minLength: 6)
+                HStack(spacing: 3) {
+                    Text(title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.primary)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+                Text(detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 106)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(Color(.secondarySystemBackground).opacity(0.9),
+                        in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var footer: some View {
+        VStack(spacing: 5) {
+            Text("LiquidKeys v\(version) · MIT License")
+                .font(.system(size: 10.5))
+                .foregroundStyle(.tertiary)
+            Text("与腾讯公司及微信输入法无任何关联")
+                .font(.system(size: 10.5))
+                .foregroundStyle(.tertiary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 16)
+    }
+}
+
+/// 剪贴板（首页入口，带返回）
+struct ClipboardPage: View {
+    var body: some View { ClipboardContent() }
+}
+
+/// 关于（首页入口）
+struct AboutPage: View {
+    var body: some View { AboutContent() }
+}
+
+// MARK: - 外观
+
+struct AppearanceView: View {
+    @ObservedObject private var store = SettingsStore.shared
+
+    private let presets: [UIColor] = [.systemGreen, .systemBlue, .systemPurple,
+                                      .systemPink, .systemOrange, .systemTeal]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 14) {
+                    HStack {
+                        Text("外观").font(.system(size: 30, weight: .bold))
+                        Spacer()
+                    }
+                    .padding(.top, 8)
+
+                    preview
+
+                    VStack(spacing: 0) {
+                        row("背景风格") {
+                            Picker("", selection: $store.config.backgroundStyle) {
+                                ForEach(Theme.BackgroundStyle.allCases, id: \.self) { s in
+                                    Text(s.title).tag(s)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            .onChange(of: store.config.backgroundStyle) { _ in store.save() }
+                        }
+                        dividerLine
+                        colorRow
+                        dividerLine
+                        sliderRow("玻璃模糊", value: $store.config.blurIntensity, range: 0...1, percent: true)
+                        dividerLine
+                        sliderRow("按键圆角", value: $store.config.cornerRadius, range: 4...24)
+                        dividerLine
+                        sliderRow("按键高度", value: $store.config.keyHeight, range: 38...58)
+                        dividerLine
+                        sliderRow("候选字大小", value: $store.config.candidateFontSize, range: 14...26)
+                        dividerLine
+                        HStack {
+                            Text("简洁键帽").font(.system(size: 14))
+                            Spacer()
+                            Toggle("", isOn: $store.config.flatKeys)
+                                .labelsHidden()
+                                .tint(Color(uiColor: store.config.tint))
+                                .onChange(of: store.config.flatKeys) { _ in store.save() }
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(height: 46)
+                    }
+                    .glassPanel(corner: 20)
+
+                    Button {
+                        store.config = Theme.Config()
+                        store.save()
+                    } label: {
+                        Text("恢复默认设置")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 46)
+                            .glassPanel(corner: 16)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 96)
+            }
+            .navigationBarHidden(true)
+        }
+    }
+
+    private var preview: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                previewChip(width: 34)
+                previewPill()
+                previewChip(width: 34)
+                previewChip(width: 34)
+            }
+            .padding(.horizontal, 8)
+            ForEach(0..<3) { r in
+                HStack(spacing: 5) {
+                    ForEach(0..<(r == 2 ? 7 : 9)) { _ in
+                        RoundedRectangle(cornerRadius: store.config.cornerRadius * 0.7, style: .continuous)
+                            .fill(Color.primary.opacity(store.config.flatKeys ? 0.16 : 0.08))
+                            .frame(height: 30)
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(
+            LinearGradient(colors: [Color.black.opacity(0.82), Color.black.opacity(0.9)],
+                           startPoint: .top, endPoint: .bottom),
+            in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+        )
+    }
+
+    private func previewChip(width: CGFloat) -> some View {
+        Circle()
+            .fill(Color(uiColor: store.config.tint).opacity(0.35))
+            .frame(width: width, height: width)
+    }
+
+    private func previewPill() -> some View {
+        Capsule()
+            .fill(Color.white.opacity(0.14))
+            .frame(height: 34)
+            .overlay(
+                HStack(spacing: 5) {
+                    Image(systemName: "mic.fill").font(.system(size: 11))
+                    Text("语音输入").font(.system(size: 11, weight: .medium))
+                }
+                .foregroundStyle(.white.opacity(0.85))
+            )
+    }
+
+    private var colorRow: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("强调色").font(.system(size: 14))
+                Spacer()
+                ColorPicker("", selection: Binding(
+                    get: { Color(store.config.tint) },
+                    set: { store.config.tint = UIColor($0); store.save() }
+                ))
+                .labelsHidden()
+            }
+            HStack(spacing: 12) {
+                ForEach(presets, id: \.self) { c in
+                    Button {
+                        store.config.tint = c
+                        store.save()
+                    } label: {
+                        Circle()
+                            .fill(Color(c))
+                            .frame(width: 26, height: 26)
+                            .overlay(
+                                Circle().stroke(Color.white, lineWidth: store.config.tint == c ? 2 : 0)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    private var dividerLine: some View {
+        Divider().padding(.leading, 16).opacity(0.5)
+    }
+
+    private func row<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.system(size: 14))
+            content()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    private func sliderRow(_ title: String, value: Binding<CGFloat>, range: ClosedRange<CGFloat>, percent: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title).font(.system(size: 14))
+                Spacer()
+                Text(percent ? "\(Int(value.wrappedValue * 100))%" : "\(Int(value.wrappedValue))")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+            }
+            Slider(value: value, in: range)
+                .tint(Color(uiColor: store.config.tint))
+                .onChange(of: value.wrappedValue) { _ in store.save() }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+}
+
+// MARK: - 剪贴板
+
+struct ClipboardTabView: View {
+    var body: some View {
+        NavigationStack { ClipboardContent().navigationBarHidden(true) }
+    }
+}
+
+struct ClipboardContent: View {
+    @ObservedObject private var store = SettingsStore.shared
+    @State private var items: [String] = ClipboardStore.shared.items
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                HStack {
+                    Text("剪贴板").font(.system(size: 30, weight: .bold))
+                    Spacer()
+                    if !items.isEmpty {
+                        Button("清空") {
+                            ClipboardStore.shared.clear()
+                            items = []
+                        }
+                        .font(.system(size: 13))
+                        .foregroundStyle(.red)
+                    }
+                }
+                .padding(.top, 8)
+
                 if items.isEmpty {
                     VStack(spacing: 10) {
-                        Image(systemName: "tray")
-                            .font(.system(size: 38))
+                        Image(systemName: "doc.on.clipboard")
+                            .font(.system(size: 34))
                             .foregroundStyle(.secondary)
-                        Text("暂无反馈").font(.headline)
-                        Text("在键盘里点「反馈」提交你的第一条建议")
-                            .font(.footnote)
+                        Text("剪贴板是空的").font(.system(size: 15, weight: .medium))
+                        Text("复制过的文字会出现在这里，最多保留 30 条，全部保存在本机")
+                            .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 36)
-                    .listRowBackground(Color.clear)
+                    .padding(.vertical, 50)
+                    .glassPanel(corner: 20)
                 } else {
-                    ForEach(Array(items.enumerated()), id: \.offset) { pair in
-                        let item = pair.element
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text(item.type).font(.subheadline).bold()
-                                Spacer()
-                                Text(String(repeating: "★", count: item.rating)).foregroundStyle(.yellow)
+                    VStack(spacing: 0) {
+                        ForEach(items, id: \.self) { item in
+                            VStack(spacing: 0) {
+                                HStack(alignment: .top, spacing: 10) {
+                                    Text(item)
+                                        .font(.system(size: 13.5))
+                                        .lineLimit(3)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    Button {
+                                        UIPasteboard.general.string = item
+                                    } label: {
+                                        Image(systemName: "doc.on.doc")
+                                            .font(.system(size: 13))
+                                            .foregroundStyle(Color(uiColor: store.config.tint))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 13)
+                                if item != items.last {
+                                    Divider().padding(.leading, 16).opacity(0.5)
+                                }
                             }
-                            Text(item.text).font(.body)
-                            Text(item.date.formatted(date: .abbreviated, time: .shortened))
-                                .font(.caption).foregroundStyle(.secondary)
                         }
-                        .padding(.vertical, 4)
                     }
-                    .onDelete { idx in
-                        var arr = items
-                        arr.remove(atOffsets: idx)
-                        items = arr
-                        if let data = try? JSONEncoder().encode(arr) { Theme.store.set(data, forKey: "feedback_queue") }
-                    }
+                    .glassPanel(corner: 20)
                 }
+
+                Text("剪贴板只在开启「允许完全访问」后才会自动记录")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
             }
-            .navigationTitle("我的反馈")
-            .toolbar {
-                if !items.isEmpty {
-                    Button("清空", role: .destructive) { FeedbackStore.clear(); items = [] }
-                }
-            }
-            .onAppear { items = FeedbackStore.load() }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 96)
         }
+        .navigationTitle("剪贴板")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { items = ClipboardStore.shared.items }
     }
 }
 
 // MARK: - 关于
 
 struct AboutView: View {
+    var body: some View {
+        NavigationStack { AboutContent().navigationBarHidden(true) }
+    }
+}
+
+struct AboutContent: View {
+    @ObservedObject private var store = SettingsStore.shared
     @ObservedObject private var updates = UpdateService.shared
 
     private var version: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.0"
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    Image(systemName: "keyboard.badge.ellipsis")
-                        .font(.system(size: 60)).foregroundStyle(Color(uiColor: Theme.load().tint))
-                        .padding(.top, 28)
-                    Text("LiquidKeys").font(.largeTitle.bold())
-                    Text("版本 \(version)")
-                        .foregroundStyle(.secondary)
+        ScrollView {
+            VStack(spacing: 14) {
+                VStack(spacing: 12) {
+                    Image(systemName: "keyboard.fill")
+                        .font(.system(size: 30, weight: .medium))
+                        .foregroundStyle(.white)
+                        .frame(width: 72, height: 72)
+                        .background(
+                            LinearGradient(colors: [Color(uiColor: store.config.tint),
+                                                    Color(uiColor: store.config.tint).opacity(0.6)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing),
+                            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        )
+                    Text("LiquidKeys").font(.system(size: 24, weight: .bold))
+                    Text("版本 \(version)").font(.system(size: 12)).foregroundStyle(.secondary)
                     Text("一个以液态玻璃为设计语言的 iOS 输入法，支持键盘内无跳转语音输入。")
-                        .font(.system(size: 13))
-                        .multilineTextAlignment(.center)
+                        .font(.system(size: 12.5))
                         .foregroundStyle(.secondary)
-                        .padding(.horizontal, 28)
-
-                    // 版本与更新入口
-                    VStack(spacing: 8) {
-                        NavigationLink {
-                            UpdateCheckView()
-                        } label: {
-                            entryRow(icon: "arrow.triangle.2.circlepath",
-                                     title: "检测更新",
-                                     subtitle: updateSubtitle)
-                        }
-                        .buttonStyle(.plain)
-
-                        NavigationLink {
-                            ReleaseHistoryPage()
-                        } label: {
-                            entryRow(icon: "clock.arrow.circlepath",
-                                     title: "版本更新记录",
-                                     subtitle: "\(ReleaseHistory.all.count) 个版本 · 最新 v\(ReleaseHistory.current.version)")
-                        }
-                        .buttonStyle(.plain)
-
-                        DisclaimerEntryCard()
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 4)
-
-                    Divider().padding(.horizontal, 32)
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        row("版权", "© 2026 Love-Li")
-                        row("许可证", "MIT License")
-                        row("技术致谢", "WKWebView 无跳转录音方案参考 stephancill/ios-keyboard-dictation")
-                        row("项目仓库", "github.com/LoveI-Livo/LiquidKeys")
-                    }
-                    .padding(.horizontal, 24)
-
-                    Text("本项目为个人开源技术项目，与腾讯公司及微信输入法无任何关联。")
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.tertiary)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 28)
-                        .padding(.bottom, 24)
+                        .padding(.horizontal, 20)
                 }
+                .padding(.top, 24)
+                .padding(.bottom, 6)
+
+                VStack(spacing: 0) {
+                    NavigationLink { UpdateCheckView() } label: {
+                        aboutRow("arrow.triangle.2.circlepath", "检测更新", updateText)
+                    }
+                    .buttonStyle(.plain)
+                    Divider().padding(.leading, 16).opacity(0.5)
+                    NavigationLink { ReleaseHistoryPage() } label: {
+                        aboutRow("clock.arrow.circlepath", "版本更新记录",
+                                 "\(ReleaseHistory.all.count) 个版本 · 最新 v\(ReleaseHistory.current.version)")
+                    }
+                    .buttonStyle(.plain)
+                    Divider().padding(.leading, 16).opacity(0.5)
+                    NavigationLink { DisclaimerView() } label: {
+                        aboutRow("checkmark.shield", "免责声明", "使用前请阅读")
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.vertical, 4)
+                .glassPanel(corner: 20)
+
+                VStack(spacing: 0) {
+                    infoRow("版权", "© 2026 Love-Li")
+                    Divider().padding(.leading, 16).opacity(0.5)
+                    infoRow("许可证", "MIT License")
+                    Divider().padding(.leading, 16).opacity(0.5)
+                    infoRow("技术致谢", "WKWebView 无跳转录音方案参考 stephancill/ios-keyboard-dictation")
+                    Divider().padding(.leading, 16).opacity(0.5)
+                    infoRow("项目仓库", "github.com/LoveI-Livo/LiquidKeys")
+                }
+                .padding(.vertical, 4)
+                .glassPanel(corner: 20)
+
+                Text("本项目为个人开源技术项目，与腾讯公司及微信输入法无任何关联。")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.tertiary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 20)
             }
-            .background(GradientBackground())
-            .navigationTitle("关于")
-            .navigationBarTitleDisplayMode(.inline)
+            .padding(.horizontal, 18)
+            .padding(.bottom, 96)
         }
+        .navigationTitle("关于")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var updateSubtitle: String {
+    private var updateText: String {
         switch updates.status {
         case .checking: return "正在检查版本…"
         case .upToDate: return "已是最新版本"
@@ -363,36 +670,34 @@ struct AboutView: View {
         }
     }
 
-    private func entryRow(icon: String, title: String, subtitle: String) -> some View {
+    private func aboutRow(_ icon: String, _ title: String, _ detail: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 18))
-                .foregroundStyle(Color(uiColor: Theme.load().tint))
-                .frame(width: 26)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.primary)
-                Text(subtitle)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
+                .font(.system(size: 15))
+                .foregroundStyle(Color(uiColor: store.config.tint))
+                .frame(width: 22)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(.primary)
+                Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
             }
             Spacer()
             Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.tertiary)
         }
-        .padding(14)
-        .glassPanel(corner: 16)
+        .padding(.horizontal, 16)
+        .frame(height: 52)
+        .contentShape(Rectangle())
     }
 
-    private func row(_ k: String, _ v: String) -> some View {
+    private func infoRow(_ k: String, _ v: String) -> some View {
         HStack(alignment: .top) {
-            Text(k).foregroundStyle(.secondary)
+            Text(k).font(.system(size: 12.5)).foregroundStyle(.secondary)
             Spacer()
-            Text(v).multilineTextAlignment(.trailing)
+            Text(v).font(.system(size: 12.5)).multilineTextAlignment(.trailing)
         }
-        .font(.footnote)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
     }
 }
 
@@ -400,7 +705,7 @@ struct AboutView: View {
 
 struct GradientBackground: View {
     var body: some View {
-        LinearGradient(colors: [Color(uiColor: Theme.load().tint).opacity(0.18),
+        LinearGradient(colors: [Color(uiColor: Theme.load().tint).opacity(0.16),
                                 Color(.systemBackground)],
                        startPoint: .topLeading, endPoint: .bottomTrailing)
             .ignoresSafeArea()
@@ -426,7 +731,6 @@ enum CacheManager {
         let dir = cacheDir()
         guard let items = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return }
         for url in items { try? FileManager.default.removeItem(at: url) }
-        // 清理语音临时文件
         if let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Theme.appGroup) {
             let tmp = group.appendingPathComponent("tmp")
             if let items = try? FileManager.default.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil) {
