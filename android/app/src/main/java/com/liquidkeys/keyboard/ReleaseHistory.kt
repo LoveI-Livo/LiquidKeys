@@ -46,7 +46,17 @@ object ReleaseHistory {
 
     val all: List<ModRelease> = listOf(
 
-                        ModRelease(
+                                ModRelease(
+            version = "1.1.0",
+            date = "2026-12-01",
+            summary = "与 iOS 版本对齐；iOS 端新增悬浮底栏、九宫格、双拼与剪贴板历史",
+            changes = listOf(
+                "与 iOS 端版本号对齐，统一发布 1.1.0，构建号 3 → 4。",
+                "iOS 端：新增悬浮底栏、九宫格、小鹤双拼、剪贴板历史、按键气泡，设置面板按功能分区。",
+                "Android 端功能与 1.0.2 一致。"
+            )
+        ),
+ModRelease(
             version = "1.0.2",
             date = "2026-12-01",
             summary = "与 iOS 版本对齐；iOS 端修复第三方签名后无法安装的问题",

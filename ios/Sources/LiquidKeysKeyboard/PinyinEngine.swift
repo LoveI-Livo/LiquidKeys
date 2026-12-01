@@ -1,9 +1,11 @@
 import Foundation
 
 /// 轻量级中文拼音候选引擎。
-/// 说明：完整输入法（如微信输入法）使用大型云+本地拼音词典。这里内置一份常用词库，
-/// 支持「拼音全拼 -> 候选词」，并带有一个可扩展的词典加载接口（可放入 lexicon.json 扩展）。
-/// 完全离线、无网络请求，保护隐私。
+/// 词库为本机离线词典（内置常用词 + 可选 lexicon.json），支持：
+/// - 全拼 / 首字母联想
+/// - 九宫格 T9（数字串直接匹配拼音）
+/// - 小鹤双拼（两键一音节）
+/// 全程无网络请求。
 final class PinyinEngine {
 
     struct Entry {
@@ -12,8 +14,13 @@ final class PinyinEngine {
         let weight: Int      // 词频权重，越大越靠前
     }
 
-    private var index: [String: [Entry]] = [:]   // 全拼前缀 -> entries
+    private var index: [String: [Entry]] = [:]
     private var allEntries: [Entry] = []
+
+    /// 按权重排好序的全部词条（候选排序用）
+    private lazy var sortedEntries: [Entry] = allEntries.sorted { $0.weight > $1.weight }
+    /// 预计算的 T9 数字串
+    private lazy var t9Entries: [(String, Entry)] = sortedEntries.map { (PinyinEngine.t9Code($0.pinyin), $0) }
 
     static let shared = PinyinEngine()
 
@@ -22,26 +29,23 @@ final class PinyinEngine {
         loadExternalLexicon()
     }
 
-    // MARK: - 查询
+    // MARK: - 全拼查询
 
     /// 根据输入的全拼返回候选词（按权重排序）
-    func candidates(for pinyin: String, limit: Int = 20) -> [String] {
+    func candidates(for pinyin: String, limit: Int = 20, fuzzy: Bool = false) -> [String] {
         let key = pinyin.lowercased()
         guard !key.isEmpty else { return [] }
         var results: [String] = []
         var seen = Set<String>()
+        let nkey = PinyinEngine.normalize(key)
 
-        // 1) 前缀精确/前缀匹配
-        for (py, entries) in index where py.hasPrefix(key) {
-            for e in entries.sorted(by: { $0.weight > $1.weight }) {
-                if seen.insert(e.word).inserted { results.append(e.word) }
-                if results.count >= limit { return results }
+        for e in sortedEntries {
+            var hit = e.pinyin.hasPrefix(key)
+            if !hit && fuzzy {
+                hit = PinyinEngine.normalize(e.pinyin).hasPrefix(nkey)
             }
-        }
-        // 2) 未命中则做模糊包含匹配（容错）
-        if results.isEmpty {
-            for e in allEntries.sorted(by: { $0.weight > $1.weight }) where e.pinyin.contains(key) {
-                if seen.insert(e.word).inserted { results.append(e.word) }
+            if hit, seen.insert(e.word).inserted {
+                results.append(e.word)
                 if results.count >= limit { break }
             }
         }
@@ -51,39 +55,107 @@ final class PinyinEngine {
     /// 首字母联想（如输入 "nh" -> 你好）
     func initialCandidates(for initials: String, limit: Int = 10) -> [String] {
         let key = initials.lowercased()
-        guard key.count >= 1 else { return [] }
+        guard !key.isEmpty else { return [] }
         var results: [String] = []
         var seen = Set<String>()
-        for e in allEntries.sorted(by: { $0.weight > $1.weight }) {
-            let heads = e.pinyin.split(whereSeparator: { $0.isNumber }).map { String($0.first ?? Character(" ")) }
-            // 用简单方式：全拼按声母近似
-            let initialsApprox = Self.initials(of: e.pinyin)
-            if initialsApprox.hasPrefix(key) {
-                if seen.insert(e.word).inserted { results.append(e.word) }
+        for e in sortedEntries where PinyinEngine.initials(of: e.pinyin).hasPrefix(key) {
+            if seen.insert(e.word).inserted {
+                results.append(e.word)
                 if results.count >= limit { break }
             }
-            _ = heads
         }
         return results
     }
 
     private static func initials(of pinyin: String) -> String {
-        // 极简声母拆分（够用于首字母联想）
-        let boundaries = ["zh","ch","sh"]
-        var s = pinyin
+        let boundaries = ["zh", "ch", "sh"]
         var out = ""
-        var i = s.startIndex
-        while i < s.endIndex {
+        var i = pinyin.startIndex
+        while i < pinyin.endIndex {
             var matched = false
-            for b in boundaries where s[i...].hasPrefix(b) {
+            for b in boundaries where pinyin[i...].hasPrefix(b) {
                 out.append(b.first!)
-                i = s.index(i, offsetBy: b.count)
+                i = pinyin.index(i, offsetBy: b.count)
                 matched = true
                 break
             }
             if matched { continue }
-            out.append(s[i])
-            i = s.index(after: i)
+            out.append(pinyin[i])
+            i = pinyin.index(after: i)
+        }
+        return out
+    }
+
+    /// 模糊音归一：zh/z、ch/c、sh/s、ang/an、eng/en、ing/in
+    private static func normalize(_ s: String) -> String {
+        var t = s
+        for (a, b) in [("zh", "z"), ("ch", "c"), ("sh", "s")] {
+            t = t.replacingOccurrences(of: a, with: b)
+        }
+        for (a, b) in [("ang", "an"), ("eng", "en"), ("ing", "in")] {
+            t = t.replacingOccurrences(of: a, with: b)
+        }
+        return t
+    }
+
+    // MARK: - 九宫格（T9）
+
+    static let t9Letters: [Character: String] = [
+        "2": "abc", "3": "def", "4": "ghi", "5": "jkl",
+        "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz",
+    ]
+
+    static func t9Code(_ pinyin: String) -> String {
+        var out = ""
+        for ch in pinyin {
+            var digit: Character = "?"
+            for (d, letters) in t9Letters where letters.contains(ch) {
+                digit = d
+                break
+            }
+            out.append(digit)
+        }
+        return out
+    }
+
+    /// 数字串 -> 候选词（前缀匹配）
+    func candidates(t9 digits: String, limit: Int = 20) -> [String] {
+        guard !digits.isEmpty else { return [] }
+        var results: [String] = []
+        var seen = Set<String>()
+        for (code, e) in t9Entries where code.hasPrefix(digits) {
+            if seen.insert(e.word).inserted {
+                results.append(e.word)
+                if results.count >= limit { break }
+            }
+        }
+        return results
+    }
+
+    // MARK: - 双拼（小鹤）
+
+    /// 双拼码 -> 全拼。无法解析时返回 nil。
+    static func fullPinyin(fromShuangpin code: String) -> String? {
+        let chars = Array(code.lowercased())
+        guard !chars.isEmpty else { return nil }
+        var out = ""
+        var i = 0
+        while i < chars.count {
+            if i + 1 < chars.count {
+                let pair = String(chars[i...(i + 1)])
+                if let syl = xiaohe[pair] {
+                    out += syl
+                    i += 2
+                    continue
+                }
+            }
+            let single = String(chars[i])
+            if "aeiouv".contains(single) {
+                out += single
+                i += 1
+                continue
+            }
+            return nil
         }
         return out
     }
@@ -93,7 +165,6 @@ final class PinyinEngine {
     private func add(_ pinyin: String, _ word: String, _ weight: Int) {
         let e = Entry(pinyin: pinyin, word: word, weight: weight)
         allEntries.append(e)
-        // 建立所有前缀索引，保证输入过程中每一步都能联想
         var prefix = ""
         for ch in pinyin {
             prefix.append(ch)
@@ -102,19 +173,18 @@ final class PinyinEngine {
     }
 
     private func loadBuiltin() {
-        let data: [(String, String, Int)] = BuiltinLexicon.entries
-        for (py, w, wt) in data { add(py, w, wt) }
+        for (py, w, wt) in BuiltinLexicon.entries { add(py, w, wt) }
     }
 
     private func loadExternalLexicon() {
-        // 支持在 App Bundle 或 App Group 目录放置 lexicon.json 扩展词库
+        // 支持 App Bundle 或 App Group 目录放置 lexicon.json 扩展词库
         // 格式: [{"pinyin":"nihao","word":"你好","weight":100}, ...]
-        var candidates: [URL] = []
-        if let url = Bundle.main.url(forResource: "lexicon", withExtension: "json") { candidates.append(url) }
+        var urls: [URL] = []
+        if let url = Bundle.main.url(forResource: "lexicon", withExtension: "json") { urls.append(url) }
         if let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Theme.appGroup) {
-            candidates.append(group.appendingPathComponent("lexicon.json"))
+            urls.append(group.appendingPathComponent("lexicon.json"))
         }
-        for url in candidates {
+        for url in urls {
             guard let raw = try? Data(contentsOf: url),
                   let arr = try? JSONSerialization.jsonObject(with: raw) as? [[String: Any]] else { continue }
             for item in arr {
@@ -159,5 +229,401 @@ enum BuiltinLexicon {
         ("wancheng","完成",70),("kaishi","开始",75),("jieshu","结束",70),("jixu","继续",70),
         ("yijing","已经",80),("haiyou","还有",75),("ranhou","然后",75),("suoyi","所以",75),
         ("danshi","但是",80),("yinwei","因为",80),("ruguo","如果",80),("haishi","还是",75),
+    ]
+}
+
+// MARK: - 小鹤双拼码表（由词库音节自动生成）
+extension PinyinEngine {
+    static let xiaohe: [String: String] = [
+        "aa": "a",
+        "ac": "ao",
+        "ad": "ai",
+        "aj": "an",
+        "ba": "ba",
+        "bb": "bin",
+        "bc": "bao",
+        "bd": "bai",
+        "bf": "ben",
+        "bg": "beng",
+        "bh": "bang",
+        "bi": "bi",
+        "bj": "ban",
+        "bk": "bing",
+        "bm": "bian",
+        "bn": "biao",
+        "bo": "bo",
+        "bp": "bie",
+        "bu": "bu",
+        "bw": "bei",
+        "ca": "ca",
+        "cc": "cao",
+        "cd": "cai",
+        "ce": "ce",
+        "cf": "cen",
+        "cg": "ceng",
+        "ch": "cang",
+        "ci": "ci",
+        "cj": "can",
+        "co": "cuo",
+        "cr": "cuan",
+        "cs": "cong",
+        "cu": "cu",
+        "cv": "cui",
+        "cy": "cun",
+        "cz": "cou",
+        "da": "da",
+        "dc": "dao",
+        "dd": "dai",
+        "de": "de",
+        "dg": "deng",
+        "dh": "dang",
+        "di": "di",
+        "dj": "dan",
+        "dk": "ding",
+        "dm": "dian",
+        "dn": "diao",
+        "do": "duo",
+        "dp": "die",
+        "dq": "diu",
+        "dr": "duan",
+        "ds": "dong",
+        "du": "du",
+        "dv": "dui",
+        "dy": "dun",
+        "dz": "dou",
+        "ee": "e",
+        "ef": "en",
+        "er": "er",
+        "fa": "fa",
+        "ff": "fen",
+        "fg": "feng",
+        "fh": "fang",
+        "fj": "fan",
+        "fo": "fo",
+        "fu": "fu",
+        "fw": "fei",
+        "fz": "fou",
+        "ga": "ga",
+        "gc": "gao",
+        "gd": "gai",
+        "ge": "ge",
+        "gf": "gen",
+        "gg": "geng",
+        "gh": "gang",
+        "gj": "gan",
+        "gk": "guai",
+        "gl": "guang",
+        "go": "guo",
+        "gr": "guan",
+        "gs": "gong",
+        "gu": "gu",
+        "gv": "gui",
+        "gw": "gei",
+        "gx": "gua",
+        "gy": "gun",
+        "gz": "gou",
+        "ha": "ha",
+        "hc": "hao",
+        "hd": "hai",
+        "he": "he",
+        "hf": "hen",
+        "hg": "heng",
+        "hh": "hang",
+        "hj": "han",
+        "hk": "huai",
+        "hl": "huang",
+        "ho": "huo",
+        "hr": "huan",
+        "hs": "hong",
+        "hu": "hu",
+        "hv": "hui",
+        "hw": "hei",
+        "hx": "hua",
+        "hy": "hun",
+        "hz": "hou",
+        "ia": "cha",
+        "ic": "chao",
+        "id": "chai",
+        "ie": "che",
+        "if": "chen",
+        "ig": "cheng",
+        "ih": "chang",
+        "ii": "chi",
+        "ij": "chan",
+        "il": "chuang",
+        "io": "chuo",
+        "ir": "chuan",
+        "is": "chong",
+        "iu": "chu",
+        "iv": "chui",
+        "iy": "chun",
+        "iz": "chou",
+        "jb": "jin",
+        "ji": "ji",
+        "jk": "jing",
+        "jl": "jiang",
+        "jm": "jian",
+        "jn": "jiao",
+        "jp": "jie",
+        "jq": "jiu",
+        "jr": "juan",
+        "jt": "jue",
+        "ju": "ju",
+        "jx": "jia",
+        "jy": "jun",
+        "ka": "ka",
+        "kc": "kao",
+        "kd": "kai",
+        "ke": "ke",
+        "kf": "ken",
+        "kg": "keng",
+        "kh": "kang",
+        "kj": "kan",
+        "kk": "kuai",
+        "kl": "kuang",
+        "ko": "kuo",
+        "kr": "kuan",
+        "ks": "kong",
+        "ku": "ku",
+        "kv": "kui",
+        "kx": "kua",
+        "ky": "kun",
+        "kz": "kou",
+        "la": "la",
+        "lb": "lin",
+        "lc": "lao",
+        "ld": "lai",
+        "le": "le",
+        "lg": "leng",
+        "lh": "lang",
+        "li": "li",
+        "lj": "lan",
+        "lk": "ling",
+        "ll": "liang",
+        "lm": "lian",
+        "ln": "liao",
+        "lo": "luo",
+        "lp": "lie",
+        "lq": "liu",
+        "lr": "luan",
+        "ls": "long",
+        "lt": "lve",
+        "lu": "lu",
+        "lv": "lv",
+        "lw": "lei",
+        "lx": "lia",
+        "ly": "lun",
+        "lz": "lou",
+        "ma": "ma",
+        "mb": "min",
+        "mc": "mao",
+        "md": "mai",
+        "me": "me",
+        "mf": "men",
+        "mg": "meng",
+        "mh": "mang",
+        "mi": "mi",
+        "mj": "man",
+        "mk": "ming",
+        "mm": "mian",
+        "mn": "miao",
+        "mo": "mo",
+        "mp": "mie",
+        "mu": "mu",
+        "mw": "mei",
+        "mz": "mou",
+        "na": "na",
+        "nb": "nin",
+        "nc": "nao",
+        "nd": "nai",
+        "ne": "ne",
+        "nf": "nen",
+        "ng": "neng",
+        "nh": "nang",
+        "ni": "ni",
+        "nj": "nan",
+        "nk": "ning",
+        "nl": "niang",
+        "nm": "nian",
+        "nn": "niao",
+        "no": "nuo",
+        "np": "nie",
+        "nq": "niu",
+        "nr": "nuan",
+        "ns": "nong",
+        "nu": "nu",
+        "nv": "nv",
+        "nw": "nei",
+        "oo": "o",
+        "oz": "ou",
+        "pa": "pa",
+        "pb": "pin",
+        "pc": "pao",
+        "pd": "pai",
+        "pf": "pen",
+        "pg": "peng",
+        "ph": "pang",
+        "pi": "pi",
+        "pj": "pan",
+        "pk": "ping",
+        "pm": "pian",
+        "pn": "piao",
+        "po": "po",
+        "pu": "pu",
+        "pw": "pei",
+        "qb": "qin",
+        "qi": "qi",
+        "qk": "qing",
+        "ql": "qiang",
+        "qm": "qian",
+        "qn": "qiao",
+        "qp": "qie",
+        "qq": "qiu",
+        "qr": "quan",
+        "qs": "qiong",
+        "qt": "que",
+        "qu": "qu",
+        "qx": "qia",
+        "qy": "qun",
+        "rc": "rao",
+        "re": "re",
+        "rf": "ren",
+        "rg": "reng",
+        "rh": "rang",
+        "ri": "ri",
+        "rj": "ran",
+        "ro": "ruo",
+        "rr": "ruan",
+        "rs": "rong",
+        "ru": "ru",
+        "rv": "rui",
+        "ry": "run",
+        "rz": "rou",
+        "sa": "sa",
+        "sc": "sao",
+        "sd": "sai",
+        "se": "se",
+        "sf": "sen",
+        "sg": "seng",
+        "sh": "sang",
+        "si": "si",
+        "sj": "san",
+        "so": "suo",
+        "sr": "suan",
+        "ss": "song",
+        "su": "su",
+        "sv": "sui",
+        "sy": "sun",
+        "sz": "sou",
+        "ta": "ta",
+        "tc": "tao",
+        "td": "tai",
+        "te": "te",
+        "tg": "teng",
+        "th": "tang",
+        "ti": "ti",
+        "tj": "tan",
+        "tk": "ting",
+        "tm": "tian",
+        "tn": "tiao",
+        "to": "tuo",
+        "tp": "tie",
+        "tr": "tuan",
+        "ts": "tong",
+        "tu": "tu",
+        "tv": "tui",
+        "ty": "tun",
+        "tz": "tou",
+        "ua": "sha",
+        "uc": "shao",
+        "ud": "shai",
+        "ue": "she",
+        "uf": "shen",
+        "ug": "sheng",
+        "uh": "shang",
+        "ui": "shi",
+        "uj": "shan",
+        "uk": "shuai",
+        "ul": "shuang",
+        "uo": "shuo",
+        "uu": "shu",
+        "uv": "shui",
+        "ux": "shua",
+        "uy": "shun",
+        "uz": "shou",
+        "va": "zha",
+        "vc": "zhao",
+        "vd": "zhai",
+        "ve": "zhe",
+        "vf": "zhen",
+        "vg": "zheng",
+        "vh": "zhang",
+        "vi": "zhi",
+        "vj": "zhan",
+        "vk": "zhuai",
+        "vl": "zhuang",
+        "vo": "zhuo",
+        "vr": "zhuan",
+        "vs": "zhong",
+        "vu": "zhu",
+        "vv": "zhui",
+        "vx": "zhua",
+        "vy": "zhun",
+        "vz": "zhou",
+        "wa": "wa",
+        "wd": "wai",
+        "wf": "wen",
+        "wg": "weng",
+        "wh": "wang",
+        "wj": "wan",
+        "wo": "wo",
+        "wu": "wu",
+        "ww": "wei",
+        "xb": "xin",
+        "xi": "xi",
+        "xk": "xing",
+        "xl": "xiang",
+        "xm": "xian",
+        "xn": "xiao",
+        "xp": "xie",
+        "xq": "xiu",
+        "xr": "xuan",
+        "xs": "xiong",
+        "xt": "xue",
+        "xu": "xu",
+        "xx": "xia",
+        "xy": "xun",
+        "ya": "ya",
+        "yb": "yin",
+        "yc": "yao",
+        "ye": "ye",
+        "yh": "yang",
+        "yi": "yi",
+        "yj": "yan",
+        "yk": "ying",
+        "yo": "yo",
+        "yr": "yuan",
+        "ys": "yong",
+        "yt": "yue",
+        "yu": "yu",
+        "yy": "yun",
+        "yz": "you",
+        "za": "za",
+        "zc": "zao",
+        "zd": "zai",
+        "ze": "ze",
+        "zf": "zen",
+        "zg": "zeng",
+        "zh": "zang",
+        "zi": "zi",
+        "zj": "zan",
+        "zo": "zuo",
+        "zr": "zuan",
+        "zs": "zong",
+        "zu": "zu",
+        "zv": "zui",
+        "zw": "zei",
+        "zy": "zun",
+        "zz": "zou"
     ]
 }

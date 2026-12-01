@@ -8,15 +8,65 @@ enum Theme {
     // MARK: - 可配置项（由设置页持久化到 App Group UserDefaults）
 
     struct Config {
+        // 外观
         var tint: UIColor = .systemBlue          // 强调色（候选词高亮、反馈按钮）
         var blurIntensity: CGFloat = 0.86        // 玻璃模糊强度 0...1
         var cornerRadius: CGFloat = 13           // 按键圆角
         var keyLiquid: Bool = true               // 按键是否使用液态玻璃质感
         var backgroundStyle: BackgroundStyle = .aurora
+        var keyHeight: CGFloat = 46
+
+        // 布局和显示
+        var layoutMode: LayoutMode = .qwerty     // 全键盘 / 九宫格 / 双拼
+        var showNumberRow: Bool = false          // 全键盘顶部数字行
+        var candidateFontSize: CGFloat = 19      // 候选字大小
+        var floatingBar: Bool = true             // 悬浮底栏
+        var showEmojiRow: Bool = true            // 候选栏空闲时显示表情
+
+        // 按键效果
         var keySound: Bool = true
         var haptic: Bool = true
-        var showEmojiRow: Bool = true
-        var keyHeight: CGFloat = 46
+        var keyBubble: Bool = true               // 按键气泡
+
+        // 定制工具栏（悬浮底栏按钮）
+        var barMic: Bool = true
+        var barEmoji: Bool = true
+        var barClipboard: Bool = true
+        var barCollapse: Bool = true
+        var barSettings: Bool = true
+
+        // 辅助输入
+        var smartSpace: Bool = true              // 智能加空格
+        var fuzzyPinyin: Bool = true             // 模糊拼音
+        var autoCapitalize: Bool = true          // 英文首字母大写
+        var autoPunctuation: Bool = true         // 语音自动标点
+
+        // 隐私 / 其它
+        var clipboardHistory: Bool = true        // 剪贴板历史
+        var offlineMode: Bool = false            // 单机模式
+        var spellPlus: Bool = true               // 拼写 Plus（联想/表情推荐）
+    }
+
+    enum LayoutMode: String, CaseIterable {
+        case qwerty      // 全键盘
+        case nine        // 九宫格
+        case shuangpin   // 双拼（小鹤）
+
+        var title: String {
+            switch self {
+            case .qwerty:    return "全键盘"
+            case .nine:      return "九宫格"
+            case .shuangpin: return "双拼（小鹤）"
+            }
+        }
+
+        var subtitle: String {
+            switch self {
+            case .qwerty:    return "26 键，支持全拼与首字母"
+            case .nine:      return "T9 九键，单手输入"
+            case .shuangpin: return "两键一音节，输入更快"
+            }
+        }
     }
 
     enum BackgroundStyle: String, CaseIterable {
@@ -58,6 +108,24 @@ enum Theme {
         if d.object(forKey: "haptic") != nil { c.haptic = d.bool(forKey: "haptic") }
         if d.object(forKey: "showEmojiRow") != nil { c.showEmojiRow = d.bool(forKey: "showEmojiRow") }
         if d.object(forKey: "keyHeight") != nil { c.keyHeight = CGFloat(d.double(forKey: "keyHeight")) }
+
+        if let raw = d.string(forKey: "layoutMode"), let m = LayoutMode(rawValue: raw) { c.layoutMode = m }
+        if d.object(forKey: "showNumberRow") != nil { c.showNumberRow = d.bool(forKey: "showNumberRow") }
+        if d.object(forKey: "candidateFontSize") != nil { c.candidateFontSize = CGFloat(d.double(forKey: "candidateFontSize")) }
+        if d.object(forKey: "floatingBar") != nil { c.floatingBar = d.bool(forKey: "floatingBar") }
+        if d.object(forKey: "keyBubble") != nil { c.keyBubble = d.bool(forKey: "keyBubble") }
+        if d.object(forKey: "barMic") != nil { c.barMic = d.bool(forKey: "barMic") }
+        if d.object(forKey: "barEmoji") != nil { c.barEmoji = d.bool(forKey: "barEmoji") }
+        if d.object(forKey: "barClipboard") != nil { c.barClipboard = d.bool(forKey: "barClipboard") }
+        if d.object(forKey: "barCollapse") != nil { c.barCollapse = d.bool(forKey: "barCollapse") }
+        if d.object(forKey: "barSettings") != nil { c.barSettings = d.bool(forKey: "barSettings") }
+        if d.object(forKey: "smartSpace") != nil { c.smartSpace = d.bool(forKey: "smartSpace") }
+        if d.object(forKey: "fuzzyPinyin") != nil { c.fuzzyPinyin = d.bool(forKey: "fuzzyPinyin") }
+        if d.object(forKey: "autoCapitalize") != nil { c.autoCapitalize = d.bool(forKey: "autoCapitalize") }
+        if d.object(forKey: "autoPunctuation") != nil { c.autoPunctuation = d.bool(forKey: "autoPunctuation") }
+        if d.object(forKey: "clipboardHistory") != nil { c.clipboardHistory = d.bool(forKey: "clipboardHistory") }
+        if d.object(forKey: "offlineMode") != nil { c.offlineMode = d.bool(forKey: "offlineMode") }
+        if d.object(forKey: "spellPlus") != nil { c.spellPlus = d.bool(forKey: "spellPlus") }
         return c
     }
 
@@ -74,6 +142,24 @@ enum Theme {
         d.set(c.haptic, forKey: "haptic")
         d.set(c.showEmojiRow, forKey: "showEmojiRow")
         d.set(Double(c.keyHeight), forKey: "keyHeight")
+
+        d.set(c.layoutMode.rawValue, forKey: "layoutMode")
+        d.set(c.showNumberRow, forKey: "showNumberRow")
+        d.set(Double(c.candidateFontSize), forKey: "candidateFontSize")
+        d.set(c.floatingBar, forKey: "floatingBar")
+        d.set(c.keyBubble, forKey: "keyBubble")
+        d.set(c.barMic, forKey: "barMic")
+        d.set(c.barEmoji, forKey: "barEmoji")
+        d.set(c.barClipboard, forKey: "barClipboard")
+        d.set(c.barCollapse, forKey: "barCollapse")
+        d.set(c.barSettings, forKey: "barSettings")
+        d.set(c.smartSpace, forKey: "smartSpace")
+        d.set(c.fuzzyPinyin, forKey: "fuzzyPinyin")
+        d.set(c.autoCapitalize, forKey: "autoCapitalize")
+        d.set(c.autoPunctuation, forKey: "autoPunctuation")
+        d.set(c.clipboardHistory, forKey: "clipboardHistory")
+        d.set(c.offlineMode, forKey: "offlineMode")
+        d.set(c.spellPlus, forKey: "spellPlus")
     }
 
     // MARK: - 颜色

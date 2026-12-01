@@ -20,6 +20,10 @@ final class KeyboardViewController: UIInputViewController {
     private let topBar = TopBarView()
     private let candidatesView = CandidatesView()
     private let keysContainer = UIView()
+    private let floatingBar = FloatingBarView()
+    private var barHeightConstraint: NSLayoutConstraint?
+    private var stackBottomToBar: NSLayoutConstraint?
+    private var stackBottomToView: NSLayoutConstraint?
 
     // 状态
     private var page: KeyboardPage = KeyboardLayout.letters(shifted: false, capsLock: false)
@@ -62,7 +66,10 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         backgroundView.updateGradient(style: config.backgroundStyle, traits: traitCollection)
-        let h = CGFloat(config.keyHeight * (isLandscape ? 0.86 : 1)) * 4 + 54
+        let rows = 4 + (config.layoutMode == .qwerty && config.showNumberRow ? 1 : 0)
+        let keyH = CGFloat(config.keyHeight * (isLandscape ? 0.86 : 1))
+        let barH: CGFloat = config.floatingBar ? 48 : 0
+        let h = keyH * CGFloat(rows) + CGFloat(rows - 1) * 8 + 32 + 40 + barH + 26
         keyHeightConstraint?.constant = max(216, h)
     }
 
@@ -70,6 +77,7 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillAppear(animated)
         config = Theme.load()          // 每次出现重新读取设置，实时生效
         renderAll()
+        captureClipboard()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -96,6 +104,17 @@ final class KeyboardViewController: UIInputViewController {
         hc.isActive = true
         keyHeightConstraint = hc
 
+        floatingBar.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(floatingBar)
+        let bh = floatingBar.heightAnchor.constraint(equalToConstant: 46)
+        barHeightConstraint = bh
+        NSLayoutConstraint.activate([
+            floatingBar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 10),
+            floatingBar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -10),
+            floatingBar.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -8),
+            bh,
+        ])
+
         NSLayoutConstraint.activate([
             backgroundView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             backgroundView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -105,7 +124,7 @@ final class KeyboardViewController: UIInputViewController {
             stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 3),
             stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -3),
             stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 4),
-            stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -4),
+            stack.bottomAnchor.constraint(equalTo: floatingBar.topAnchor, constant: -6),
         ])
 
         topBar.onMic = { [weak self] in self?.toggleDictation() }
@@ -114,11 +133,20 @@ final class KeyboardViewController: UIInputViewController {
         topBar.onSettings = { [weak self] in self?.openQuickSettings() }
         candidatesView.onPick = { [weak self] word in self?.commitCandidate(word) }
         candidatesView.onPickPinyin = { [weak self] text in self?.commitRaw(text) }
+
+        floatingBar.onMic = { [weak self] in self?.toggleDictation() }
+        floatingBar.onEmoji = { [weak self] in self?.showEmoji() }
+        floatingBar.onClipboard = { [weak self] in self?.openClipboard() }
+        floatingBar.onCollapse = { [weak self] in self?.dismissKeyboard() }
+        floatingBar.onSettings = { [weak self] in self?.openQuickSettings() }
     }
 
     private func renderAll() {
         backgroundView.updateGradient(style: config.backgroundStyle, traits: traitCollection)
         topBar.configure(theme: config, dictating: isDictating)
+        floatingBar.configure(theme: config, dictating: isDictating)
+        floatingBar.isHidden = !config.floatingBar
+        barHeightConstraint?.constant = config.floatingBar ? 46 : 0
         rebuildKeys()
         renderCandidates()
     }
@@ -183,7 +211,11 @@ final class KeyboardViewController: UIInputViewController {
 
     private func currentPage() -> KeyboardPage {
         switch mode {
-        case .letters: return KeyboardLayout.letters(shifted: shifted, capsLock: capsLock)
+        case .letters:
+            if config.layoutMode == .nine {
+                return KeyboardLayout.nine()
+            }
+            return KeyboardLayout.letters(shifted: shifted, capsLock: capsLock, showNumberRow: config.showNumberRow)
         case .numbers: return KeyboardLayout.numbers()
         case .symbols: return KeyboardLayout.symbols()
         }
@@ -197,14 +229,8 @@ final class KeyboardViewController: UIInputViewController {
             playFeedback()
             if mode == .letters {
                 composing += key.label.lowercased()
-                // 中文拼音候选
-                candidateList = PinyinEngine.shared.candidates(for: composing)
-                if candidateList.isEmpty && composing.count <= 2 {
-                    candidateList = PinyinEngine.shared.initialCandidates(for: composing)
-                }
-                renderCandidates()
-                if candidateList.isEmpty && composing.count >= 8 {
-                    // 无候选则直接输出拼音
+                refreshCandidates()
+                if candidateList.isEmpty && composing.count >= 10 {
                     commitRaw(composing)
                 }
             } else {
@@ -222,22 +248,28 @@ final class KeyboardViewController: UIInputViewController {
             playFeedback()
             if !composing.isEmpty {
                 composing.removeLast()
-                candidateList = composing.isEmpty ? [] : PinyinEngine.shared.candidates(for: composing)
-                renderCandidates()
+                refreshCandidates()
             } else {
                 textDocumentProxy.deleteBackward()
             }
 
         case .return:
             playFeedback()
-            if !composing.isEmpty { commitCandidate(candidateList.first ?? composing) }
+            if !composing.isEmpty {
+                if let first = candidateList.first { commitCandidate(first) }
+                else { commitRaw(displayComposing) }
+            }
             textDocumentProxy.insertText("\n")
             resetComposing()
 
         case .space:
             playFeedback()
-            if !composing.isEmpty { commitCandidate(candidateList.first ?? composing) }
-            else { textDocumentProxy.insertText(" ") }
+            if !composing.isEmpty {
+                if let first = candidateList.first { commitCandidate(first) }
+                else { commitRaw(displayComposing) }
+            } else {
+                textDocumentProxy.insertText(" ")
+            }
 
         case .numbers:
             playFeedback(); mode = .numbers; rebuildKeys()
@@ -283,6 +315,68 @@ final class KeyboardViewController: UIInputViewController {
                 self?.playFeedback()
             }
         }
+    }
+
+    // MARK: - 候选刷新（全拼 / 九宫格 / 双拼共用）
+
+    /// 无可选候选时，实际要输出的内容
+    private var displayComposing: String {
+        if config.layoutMode == .shuangpin {
+            return PinyinEngine.fullPinyin(fromShuangpin: composing) ?? composing
+        }
+        return composing
+    }
+
+    private func refreshCandidates() {
+        guard !composing.isEmpty else {
+            candidateList = []
+            renderCandidates()
+            return
+        }
+        switch config.layoutMode {
+        case .nine:
+            candidateList = PinyinEngine.shared.candidates(t9: composing)
+        case .shuangpin:
+            if let full = PinyinEngine.fullPinyin(fromShuangpin: composing) {
+                candidateList = PinyinEngine.shared.candidates(for: full, fuzzy: config.fuzzyPinyin)
+            } else {
+                candidateList = []
+            }
+        case .qwerty:
+            candidateList = PinyinEngine.shared.candidates(for: composing, fuzzy: config.fuzzyPinyin)
+            if candidateList.isEmpty && composing.count <= 2 {
+                candidateList = PinyinEngine.shared.initialCandidates(for: composing)
+            }
+        }
+        renderCandidates()
+    }
+
+    // MARK: - 剪贴板
+
+    private func captureClipboard() {
+        guard config.clipboardHistory, hasFullAccess else { return }
+        if let text = UIPasteboard.general.string {
+            ClipboardStore.shared.add(text)
+        }
+    }
+
+    override func textDidChange(_ textInput: UITextInput?) {
+        super.textDidChange(textInput)
+        captureClipboard()
+    }
+
+    private func openClipboard() {
+        captureClipboard()
+        let root = ClipboardView { [weak self] text in
+            self?.textDocumentProxy.insertText(text)
+        }
+        let host = UIHostingController(rootView: root)
+        host.modalPresentationStyle = .pageSheet
+        if let sheet = host.sheetPresentationController {
+            sheet.detents = [.medium(), .large()]
+            sheet.prefersGrabberVisible = true
+        }
+        present(host, animated: true)
     }
 
     // MARK: - 反馈 / 触感

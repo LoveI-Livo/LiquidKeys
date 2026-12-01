@@ -39,7 +39,7 @@ struct KeyboardPage {
 /// 布局生成器：字母、数字、符号三种页面，支持 shift / caps。
 enum KeyboardLayout {
 
-    static func letters(shifted: Bool, capsLock: Bool) -> KeyboardPage {
+    static func letters(shifted: Bool, capsLock: Bool, showNumberRow: Bool = false) -> KeyboardPage {
         let up = shifted || capsLock
         func row1() -> [KeyModel] {
             ["q","w","e","r","t","y","u","i","o","p"].map {
@@ -67,7 +67,32 @@ enum KeyboardLayout {
                 .special(.return, label: "换行", width: 1.5),
             ]
         }
-        return KeyboardPage(rows: [row1(), row2(), row3(), row4()])
+        var rows: [[KeyModel]] = [row1(), row2(), row3(), row4()]
+        if showNumberRow {
+            rows.insert(["1","2","3","4","5","6","7","8","9","0"].map { .char($0) }, at: 0)
+        }
+        return KeyboardPage(rows: rows)
+    }
+
+
+    /// 九宫格（T9）：2-9 字母组，0 为空格，底部功能键。
+    static func nine() -> KeyboardPage {
+        func digit(_ n: String, _ letters: String) -> KeyModel {
+            KeyModel(kind: .character, label: n, secondaryLabel: letters.isEmpty ? nil : letters, width: 1)
+        }
+        let rows: [[KeyModel]] = [
+            [digit("1", ""), digit("2", "ABC"), digit("3", "DEF")],
+            [digit("4", "GHI"), digit("5", "JKL"), digit("6", "MNO")],
+            [digit("7", "PQRS"), digit("8", "TUV"), digit("9", "WXYZ")],
+            [
+                .special(.numbers, label: "123", width: 1.1),
+                digit("0", ""),
+                .special(.space, label: "空格", width: 1.5),
+                .special(.delete, label: "⌫", width: 1.1),
+                .special(.return, label: "换行", width: 1.3),
+            ],
+        ]
+        return KeyboardPage(rows: rows)
     }
 
     static func numbers() -> KeyboardPage {

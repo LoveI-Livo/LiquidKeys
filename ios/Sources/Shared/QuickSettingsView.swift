@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 键盘内快速设置：直接读写键盘扩展自己的 UserDefaults。
-/// 这样即使使用免费 Apple ID 签名（没有 App Group 能力）也能调整外观与手感。
+/// 键盘内完整设置面板。
+/// 直接读写键盘扩展自身的 UserDefaults，即使免费 Apple ID 签名（无 App Group）也能即时生效。
 struct QuickSettingsView: View {
     @State private var config: Theme.Config
     private let onSave: (Theme.Config) -> Void
@@ -15,7 +15,70 @@ struct QuickSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("外观") {
+                Section {
+                    Picker("键盘布局", selection: $config.layoutMode) {
+                        ForEach(Theme.LayoutMode.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    Text(config.layoutMode.subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("键盘管理")
+                }
+
+                Section {
+                    Toggle("顶部数字行", isOn: $config.showNumberRow)
+                    Toggle("悬浮底栏", isOn: $config.floatingBar)
+                    Toggle("空闲时显示表情", isOn: $config.showEmojiRow)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("候选字大小 \(Int(config.candidateFontSize))")
+                            .font(.footnote)
+                        Slider(value: $config.candidateFontSize, in: 14...26)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("键盘高度 \(Int(config.keyHeight))")
+                            .font(.footnote)
+                        Slider(value: $config.keyHeight, in: 38...58)
+                    }
+                } header: {
+                    Text("布局和显示")
+                }
+
+                Section {
+                    Toggle("按键音", isOn: $config.keySound)
+                    Toggle("触感反馈", isOn: $config.haptic)
+                    Toggle("按键气泡", isOn: $config.keyBubble)
+                } header: {
+                    Text("按键效果")
+                }
+
+                Section {
+                    Toggle("语音", isOn: $config.barMic)
+                    Toggle("表情", isOn: $config.barEmoji)
+                    Toggle("剪贴板", isOn: $config.barClipboard)
+                    Toggle("收起键盘", isOn: $config.barCollapse)
+                    Toggle("设置", isOn: $config.barSettings)
+                } header: {
+                    Text("定制工具栏")
+                } footer: {
+                    Text("控制悬浮底栏显示哪些按钮。")
+                }
+
+                Section {
+                    Toggle("智能加空格", isOn: $config.smartSpace)
+                    Toggle("模糊拼音", isOn: $config.fuzzyPinyin)
+                    Toggle("英文首字母大写", isOn: $config.autoCapitalize)
+                    Toggle("语音自动标点", isOn: $config.autoPunctuation)
+                } header: {
+                    Text("辅助输入")
+                } footer: {
+                    Text("模糊拼音：zh/z、ch/c、sh/s、ang/an、eng/en、ing/in 互不区分。")
+                }
+
+                Section {
                     Picker("背景风格", selection: $config.backgroundStyle) {
                         ForEach(Theme.BackgroundStyle.allCases, id: \.self) { style in
                             Text(style.title).tag(style)
@@ -32,25 +95,23 @@ struct QuickSettingsView: View {
                         Slider(value: $config.cornerRadius, in: 4...24)
                     }
                     Toggle("按键液态玻璃质感", isOn: $config.keyLiquid)
-                    Toggle("显示表情快捷栏", isOn: $config.showEmojiRow)
-                }
-
-                Section("按键") {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("按键高度 \(Int(config.keyHeight))")
-                            .font(.footnote)
-                        Slider(value: $config.keyHeight, in: 38...58)
-                    }
-                    Toggle("按键音", isOn: $config.keySound)
-                    Toggle("触感反馈", isOn: $config.haptic)
+                } header: {
+                    Text("外观")
                 }
 
                 Section {
-                    Button("恢复默认设置") {
-                        config = Theme.Config()
-                    }
+                    Toggle("剪贴板历史", isOn: $config.clipboardHistory)
+                    Toggle("单机模式", isOn: $config.offlineMode)
+                    Toggle("拼写 Plus", isOn: $config.spellPlus)
+                } header: {
+                    Text("隐私与智能")
                 } footer: {
-                    Text("设置保存在键盘扩展自身，安装后即时生效。")
+                    Text("LiquidKeys 全部词库与语音识别都在本机完成，单机模式下不产生任何网络请求。")
+                }
+
+                Section {
+                    Button("恢复默认设置") { config = Theme.Config() }
+                        .foregroundStyle(.red)
                 }
             }
             .navigationTitle("键盘设置")
