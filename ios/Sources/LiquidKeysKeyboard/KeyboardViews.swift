@@ -294,6 +294,22 @@ final class CandidatesView: UIView {
         setCollapsed(false)
     }
 
+    /// 候选栏空闲时的表情快捷条（对应「表情键」开关）
+    func setEmojiRow(_ items: [String], theme: Theme.Config, traits: UITraitCollection) {
+        glass.apply(blurIntensity: 0.5, tint: nil, cornerRadius: 10, traits: traits)
+        pinyinLabel.text = ""
+        pinyinLabel.isHidden = true
+        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for item in items {
+            let b = UIButton(type: .system)
+            b.setTitle(item, for: .normal)
+            b.titleLabel?.font = .systemFont(ofSize: 19)
+            b.addAction(UIAction { [weak self] _ in self?.onPick?(item) }, for: .touchUpInside)
+            stack.addArrangedSubview(b)
+        }
+        setCollapsed(false)
+    }
+
     private func rebuild(_ items: [String], theme: Theme.Config, fontSize: CGFloat) {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for (index, item) in items.enumerated() {

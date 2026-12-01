@@ -61,21 +61,43 @@ enum ToolboxAction: String, Identifiable {
     }
 
     /// 三页顺序与截图一致：第一页两个高频开关，第二页创作类，第三页输入类。
-    static let pages: [[ToolboxAction]] = [
-        [.oneHand, .miniProgram],
-        [.translate, .poster, .fontFilter, .adjust, .clean, .expressive, .askAI, .traditional],
-        [.voice, .emoji, .layout, .toolbar, .clipboard, .phrases, .handwriting, .recorder]
-    ]
+    /// 拼写 Plus 里关掉的子项会从面板上消失，开关立刻看得见效果。
+    static func pages(for c: Theme.Config) -> [[ToolboxAction]] {
+        var first: [ToolboxAction] = [.oneHand]
+        if c.miniProgram { first.append(.miniProgram) }
+
+        var second: [ToolboxAction] = [.translate]
+        if c.spellPlus {
+            if c.layoutImage { second.append(.poster) }
+            second.append(.fontFilter)
+            second.append(.adjust)
+            if c.textPolish { second.append(.clean) }
+            if c.livelyExpress || c.kaomoji { second.append(.expressive) }
+            if c.askAI { second.append(.askAI) }
+        } else {
+            second += [.fontFilter, .adjust]
+        }
+        second.append(.traditional)
+
+        var third: [ToolboxAction] = [.voice]
+        if c.stickerPack { third.append(.emoji) }
+        third += [.layout, .toolbar, .clipboard, .phrases, .handwriting, .recorder]
+
+        return [first, second, third]
+    }
 }
 
 /// 键盘内工具箱：三页图标网格，对齐微信输入法的「定制工具栏」面板。
 struct ToolboxView: View {
+    var config: Theme.Config
     var onSelect: (ToolboxAction) -> Void
     var onClose: () -> Void
     var onSettings: () -> Void
     var onAirDrop: () -> Void = {}
 
     @State private var page = 0
+
+    private var pages: [[ToolboxAction]] { ToolboxAction.pages(for: config) }
 
     private let cardBG = Color(white: 0.215)
     private let ink = Color.white.opacity(0.9)
@@ -86,7 +108,7 @@ struct ToolboxView: View {
             header
 
             TabView(selection: $page) {
-                ForEach(Array(ToolboxAction.pages.enumerated()), id: \.offset) { idx, items in
+                ForEach(Array(pages.enumerated()), id: \.offset) { idx, items in
                     grid(items).tag(idx)
                 }
             }
@@ -185,7 +207,7 @@ struct ToolboxView: View {
 
     private var pageDots: some View {
         HStack(spacing: 6) {
-            ForEach(0..<ToolboxAction.pages.count, id: \.self) { i in
+            ForEach(0..<pages.count, id: \.self) { i in
                 Circle()
                     .fill(Color.white.opacity(i == page ? 0.9 : 0.22))
                     .frame(width: 5, height: 5)

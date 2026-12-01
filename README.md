@@ -86,7 +86,7 @@ Android 的 `InputMethodService` 可直接调用 `SpeechRecognizer` 录音，系
 
 ## 版本
 
-当前版本：**1.5.0**（版本号见根目录 [`VERSION`](VERSION) 文件；更新记录见 [`CHANGELOG.md`](CHANGELOG.md)）
+当前版本：**1.5.1**（版本号见根目录 [`VERSION`](VERSION) 文件；更新记录见 [`CHANGELOG.md`](CHANGELOG.md)）
 
 > 版本号在以下位置保持一致，发布新版本时请同步修改：
 > - `VERSION`（根目录）

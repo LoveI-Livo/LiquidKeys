@@ -151,7 +151,11 @@ final class KeyboardViewController: UIInputViewController {
         candidatesView.onPick = { [weak self] word in
             guard let self else { return }
             if self.composing.isEmpty {
-                self.commitAssociation(word)
+                if self.isEmojiOnly(word) {
+                    self.textDocumentProxy.insertText(word)
+                } else {
+                    self.commitAssociation(word)
+                }
             } else {
                 self.commitCandidate(word)
             }
@@ -170,7 +174,8 @@ final class KeyboardViewController: UIInputViewController {
         let rows: CGFloat = 4
         keysHeightConstraint?.constant = keyH * rows + 24
 
-        let candH: CGFloat = (composing.isEmpty && associationList.isEmpty) ? 0 : 40
+        let idle = composing.isEmpty && associationList.isEmpty
+        let candH: CGFloat = (idle && !config.showEmojiRow) ? 0 : 40
         let bar: CGFloat = config.floatingBar ? (46 + 8) : 8
         let h = 4 + 46 + 6 + candH + 6 + (keyH * rows + 24) + bar + translateStripHeight
         heightConstraint?.constant = h
@@ -428,7 +433,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func commitCandidate(_ word: String) {
         guard !word.isEmpty else { return }
-        textDocumentProxy.insertText(ChineseConverter.convert(word, traditional: config.traditional))
+        insertConverted(word)
         resetComposing()
         playFeedback()
         showAssociations(for: word)
@@ -489,7 +494,11 @@ final class KeyboardViewController: UIInputViewController {
     private func renderCandidates() {
         if composing.isEmpty {
             if associationList.isEmpty {
-                candidatesView.setCollapsed(true)
+                if config.showEmojiRow {
+                    candidatesView.setEmojiRow(Self.quickEmojis, theme: config, traits: traitCollection)
+                } else {
+                    candidatesView.setCollapsed(true)
+                }
             } else {
                 candidatesView.setSuggestions(associationList, theme: config, traits: traitCollection)
             }
@@ -615,7 +624,7 @@ final class KeyboardViewController: UIInputViewController {
 
     /// 工具箱（三页图标面板），直接替换键区显示，动作完成或收起后回到键盘
     private func openToolbox() {
-        let root = ToolboxView(onSelect: { [weak self] action in
+        let root = ToolboxView(config: config, onSelect: { [weak self] action in
             guard let self else { return }
             self.hidePanel(completion: { self.perform(action) })
         }, onClose: { [weak self] in
@@ -864,8 +873,24 @@ final class KeyboardViewController: UIInputViewController {
 
     /// 按「繁体输入」开关转换后插入
     private func insertConverted(_ text: String) {
-        textDocumentProxy.insertText(ChineseConverter.convert(text, traditional: config.traditional))
+        let converted = ChineseConverter.convert(text, traditional: config.traditional)
+        textDocumentProxy.insertText((needsSpaceBefore(converted) ? " " : "") + converted)
     }
+
+    /// 智能加空格：前面是英文/数字、这次上屏中文时补一个空格
+    private func needsSpaceBefore(_ text: String) -> Bool {
+        guard config.smartSpace, let first = text.first else { return false }
+        guard let before = textDocumentProxy.documentContextBeforeInput, let last = before.last else { return false }
+        let lastIsASCII = last.isASCII && (last.isLetter || last.isNumber)
+        let firstIsCJK = first.unicodeScalars.contains { $0.value >= 0x4E00 && $0.value <= 0x9FFF }
+        return lastIsASCII && firstIsCJK
+    }
+
+    private func isEmojiOnly(_ text: String) -> Bool {
+        !text.isEmpty && text.allSatisfy { !$0.isLetter && !$0.isNumber && !$0.isWhitespace }
+    }
+
+    private static let quickEmojis = ["😀", "😂", "🥰", "👍", "👏", "🎉", "❤️", "😭"]
 
     private func toast(_ text: String) { setDictationHint(text) }
 
