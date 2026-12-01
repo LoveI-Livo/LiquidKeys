@@ -479,7 +479,7 @@ final class KeyboardViewController: UIInputViewController {
         let host = UIHostingController(rootView: root)
         host.modalPresentationStyle = .pageSheet
         if let sheet = host.sheetPresentationController {
-            sheet.detents = [.height(340)]
+            sheet.detents = [.medium()]
             sheet.prefersGrabberVisible = false
             sheet.preferredCornerRadius = 22
         }
@@ -591,11 +591,7 @@ final class KeyboardViewController: UIInputViewController {
         let host = UIHostingController(rootView: content)
         host.modalPresentationStyle = .pageSheet
         if let sheet = host.sheetPresentationController {
-            if let h = height {
-                sheet.detents = [.height(h), .large()]
-            } else {
-                sheet.detents = [.medium(), .large()]
-            }
+            sheet.detents = [.medium(), .large()]
             sheet.prefersGrabberVisible = true
         }
         present(host, animated: true)
@@ -631,7 +627,7 @@ final class KeyboardViewController: UIInputViewController {
     // MARK: - 无跳转语音
 
     private func wireCapture() {
-        capture.onReady = { _ in }
+        capture.onReady = { }
         capture.onStarted = { [weak self] in self?.setDictationHint("正在聆听…") }
         capture.onAudio = { [weak self] data, _ in self?.appendAudio(data) }
         capture.onEnded = { [weak self] reason in self?.captureEnded(reason) }
