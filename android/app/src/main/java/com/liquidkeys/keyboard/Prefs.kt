@@ -29,6 +29,24 @@ class Prefs(context: Context) {
         private set
     var dark: Boolean = false
         private set
+    var traditional: Boolean = false
+        private set
+    var oneHand: Int = 0                    // 0 关 / 1 左手 / 2 右手
+        private set
+    var candidateSize: Float = 18f
+        private set
+    var spaceLongVoice: Boolean = true
+        private set
+    var doubleSpacePeriod: Boolean = true
+        private set
+    var aiBaseUrl: String = ""
+        private set
+    var aiKey: String = ""
+        private set
+    var aiModel: String = ""
+        private set
+    var phrases: String = ""
+        private set
 
     init { reload() }
 
@@ -41,6 +59,23 @@ class Prefs(context: Context) {
         keySound = sp.getBoolean("keySound", true)
         haptic = sp.getBoolean("haptic", true)
         dark = sp.getBoolean("dark", false)
+        traditional = sp.getBoolean("traditional", false)
+        oneHand = sp.getInt("oneHand", 0)
+        candidateSize = sp.getFloat("candidateSize", 18f)
+        spaceLongVoice = sp.getBoolean("spaceLongVoice", true)
+        doubleSpacePeriod = sp.getBoolean("doubleSpacePeriod", true)
+        aiBaseUrl = sp.getString("aiBaseUrl", "") ?: ""
+        aiKey = sp.getString("aiKey", "") ?: ""
+        aiModel = sp.getString("aiModel", "") ?: ""
+        phrases = sp.getString("phrases", "") ?: ""
+    }
+
+    /** 常用语列表：一行一条 */
+    fun phraseList(): MutableList<String> =
+        phrases.split("\n").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+
+    fun savePhrases(list: List<String>) {
+        set("phrases", list.joinToString("\n"))
     }
 
     fun set(key: String, value: Any) {

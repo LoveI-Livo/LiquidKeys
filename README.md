@@ -49,6 +49,7 @@ LiquidKeys 是一个实验性、可自用的第三方输入法工程，包含两
 - **深度可配置的输入行为**：数字键盘样式（全键盘/九宫格）、上滑数字和符号、九宫格侧边栏、拼音分词键、拼音显示位置（输入框/候选栏）、双击空格句号、英文自动改正、输入后联想、模糊拼音。
 - **常用语与剪贴板**：键盘内双页签面板，常用语最多 50 条，剪贴板最近 30 条，支持插入 / 复制 / 删除。
 - **设置实时同步**：主 App 与键盘扩展通过 App Group 共享配置，App 里改完，切到其他 App 唤起键盘即生效；签名方式不支持 App Group 时，可在 App 首页复制配置、键盘设置里导入。
+- **Android 端同步对齐**：顶部工具条（语音胶囊 + 三个圆钮）、三页定制工具栏、边写边译横条（14 种语言）、剪贴板 / 常用语面板、Q 行数字角标、双击空格出句号，与 iOS 版同一套结构。
 - **键盘内三页定制工具栏**：第一页单手模式 / 小程序，第二页边写边译 / 排版成图 / 字体滤镜 / 键盘调节 / 文字整理 / 灵动表达 / 问 AI / 繁体输入，第三页语音转文字 / 表情 / 键盘选择 / 定制工具栏 / 剪贴板 / 常用语 / 手写找字 / AI 录音笔。
 - **边写边译**：键盘内语言横条（14 种目标语言），自动读取已输入内容或剪贴板文本，700ms 防抖自动翻译，译文一键插入。
 - **换机助手**：二维码承载基础设置、常用语与剪贴板，另一台设备扫码即导入。
@@ -102,12 +103,11 @@ Android 的 `InputMethodService` 可直接调用 `SpeechRecognizer` 录音，系
 |------|------|--------------|
 | `LiquidKeys-v1.6.0-ios-unsigned.ipa` | **iOS 未签名包**（4.6 MB，arm64，iOS 16+，含键盘扩展与图标） | ⚠️ 需自签后安装 |
 | `ios-source.zip` | **iOS 源码包**（XcodeGen 工程 + 文档） | — |
-| `LiquidKeys-v1.1.0-android-release.apk` | Android 正式包（4.6 MB，自签名，末次 Android 构建） | ✅ 下载即可装 |
-| `LiquidKeys-v1.1.0-android-debug.apk` | Android 调试包 | ✅ 可装 |
+| `LiquidKeys-v1.6.0-android-release.apk` | **Android 正式包**（4.7 MB，minSdk 26，debug 签名可直接装） | ✅ 下载即可装 |
 
 ### Android 安装
 
-1. 下载 [`LiquidKeys-v1.1.0-android-release.apk`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.1.0/LiquidKeys-v1.1.0-android-release.apk)。
+1. 下载 [`LiquidKeys-v1.6.0-android-release.apk`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.6.0/LiquidKeys-v1.6.0-android-release.apk)。
 2. 安装后打开 **LiquidKeys** App，按引导依次：授予麦克风权限 → 在系统设置中启用输入法 → 切换输入法。
 3. 在任意输入框中切换到 LiquidKeys 即可使用。
 

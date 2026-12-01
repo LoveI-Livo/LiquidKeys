@@ -52,6 +52,21 @@ class SettingsActivity : Activity() {
         section("按键")
         root.addView(switchRow("按键音", prefs.keySound) { on -> prefs.set("keySound", on) })
         root.addView(switchRow("触感反馈", prefs.haptic) { on -> prefs.set("haptic", on) })
+        root.addView(switchRow("繁体输出", prefs.traditional) { on -> prefs.set("traditional", on) })
+        root.addView(switchRow("双击空格出句号", prefs.doubleSpacePeriod) { on -> prefs.set("doubleSpacePeriod", on) })
+        root.addView(switchRow("长按空格说话", prefs.spaceLongVoice) { on -> prefs.set("spaceLongVoice", on) })
+
+        // AI 接口：填了走自己的模型，没填翻译走公共接口
+        section("AI 接口")
+        root.addView(inputRow("接口地址", prefs.aiBaseUrl, "https://api.openai.com/v1") { v -> prefs.set("aiBaseUrl", v) })
+        root.addView(inputRow("API Key", prefs.aiKey, "sk-…（不填则翻译走公共接口）") { v -> prefs.set("aiKey", v) })
+        root.addView(inputRow("模型", prefs.aiModel, "gpt-4o-mini") { v -> prefs.set("aiModel", v) })
+        root.addView(TextView(this).apply {
+            text = "「问 AI」需要填接口；「边写边译」不填也能用，走 MyMemory 公共翻译。"
+            textSize = 12f
+            setTextColor(Color.parseColor("#86909C"))
+            setPadding(dp(4), 0, dp(4), dp(10))
+        })
         root.addView(buttonRow("恢复默认设置", Color.parseColor("#F53F3F")) {
             prefs.set("tint", Color.parseColor("#5AC8FA"))
             prefs.set("background", "aurora")
@@ -178,6 +193,26 @@ class SettingsActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }
         }
         return btn
+    }
+
+    private fun inputRow(title: String, value: String, hint: String, onChange: (String) -> Unit): android.view.View {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(TextView(this).apply {
+            text = title; textSize = 15f; setTextColor(Color.rgb(20, 20, 22))
+        })
+        val et = EditText(this).apply {
+            setText(value)
+            this.hint = hint
+            textSize = 13f
+            maxLines = 1
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: android.text.Editable?) { onChange(s?.toString()?.trim().orEmpty()) }
+            })
+        }
+        col.addView(et)
+        return card(col)
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
