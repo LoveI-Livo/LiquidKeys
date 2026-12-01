@@ -11,8 +11,8 @@ android {
         applicationId = "com.liquidkeys.keyboard"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
         resValue("string", "app_name", "LiquidKeys")
     }
 

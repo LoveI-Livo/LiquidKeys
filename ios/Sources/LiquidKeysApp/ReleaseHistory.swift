@@ -59,6 +59,19 @@ enum ReleaseHistory {
     static let all: [ModRelease] = [
 
         ModRelease(
+            version: "1.0.2",
+            date: "2026-12-01",
+            summary: "修复第三方签名后无法安装：键盘扩展的 Bundle ID 改为宿主 App 的子标识",
+            changes: [
+                "修复「无法安装，请稍后再试」：键盘扩展的 Bundle ID 由 com.liquidkeys.LiquidKeysKeyboard 改为 com.liquidkeys.LiquidKeys.Keyboard。iOS 要求扩展的 Bundle ID 必须以宿主 App 的 Bundle ID 加一个点开头，旧写法不合法，安装时会被系统直接拒绝，与证书无关。",
+                "本版本可用任意第三方签名服务（企业证书 / Apple ID 自签）正常安装，不再只限于 Xcode 直接运行。",
+                "主 App 与扩展版本号同步至 1.0.2（构建号 3），避免版本不一致再次触发安装校验失败。",
+                "功能与 1.0.1 完全一致，无界面与交互改动。"
+            ]
+        ),
+
+
+        ModRelease(
             version: "1.0.1",
             date: "2026-12-01",
             summary: "最低支持 iOS 16；修复白图标与安装后白屏；键盘内可直接改设置",

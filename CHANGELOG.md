@@ -4,6 +4,18 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.0.2] - 2026-12-01
+
+安装兼容性修复。
+
+### 修复
+- **第三方签名后「无法安装，请稍后再试」**：键盘扩展的 Bundle ID 由 `com.liquidkeys.LiquidKeysKeyboard` 改为 `com.liquidkeys.LiquidKeys.Keyboard`。
+  iOS 规定 App Extension 的 Bundle ID 必须以宿主 App 的 Bundle ID 加 `.` 为前缀，旧值不满足该规则，`installd` 在校验阶段就会拒绝整个 App，与签名证书、企业证书无关。这也是「别的 App 能装、这个装不上」的根本原因——它们没有扩展，或扩展 ID 合法。
+- 主 App 与扩展版本号统一为 1.0.2（构建号 3）。
+
+### 说明
+- 功能、界面、交互与 1.0.1 完全一致。
+
 ## [1.0.1] - 2026-12-01
 
 兼容性与安装修复版本。
