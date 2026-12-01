@@ -19,9 +19,7 @@ struct KeyboardSwitcherView: View {
             LazyVGrid(columns: columns, spacing: 6) {
                 cell("circle.grid.3x3.fill", "九宫格拼音", mode: .nine)
                 cell("keyboard.fill", "全键盘拼音", mode: .qwerty)
-                cell("square.and.pencil", "手写键盘", unavailable: "手写键盘：请在工具面板使用「手写找字」")
-                cell("scribble", "笔画键盘", unavailable: "笔画键盘暂未开放")
-                cell("character", "五笔键盘", unavailable: "五笔键盘暂未开放")
+                cell("square.and.pencil", "手写键盘", mode: .handwriting)
                 cell("rectangle.split.2x1", "双拼键盘", mode: .shuangpin)
                 Button {
                     onManage()
