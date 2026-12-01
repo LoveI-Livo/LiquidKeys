@@ -1,9 +1,11 @@
 import SwiftUI
+import UIKit
 
 /// 键盘内完整设置面板。
 /// 直接读写键盘扩展自身的 UserDefaults，即使免费 Apple ID 签名（无 App Group）也能即时生效。
 struct QuickSettingsView: View {
     @State private var config: Theme.Config
+    @State private var syncMessage: String?
     private let onSave: (Theme.Config) -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -113,6 +115,32 @@ struct QuickSettingsView: View {
                     Text("隐私与智能")
                 } footer: {
                     Text("LiquidKeys 全部词库与语音识别都在本机完成，单机模式下不产生任何网络请求。")
+                }
+
+                Section {
+                    Button {
+                        if Theme.importPackage(UIPasteboard.general.string ?? "") {
+                            config = Theme.load()
+                            Theme.save(config)
+                            onSave(config)
+                            syncMessage = "已导入，设置立即生效"
+                        } else {
+                            syncMessage = "剪贴板里没有配置，请先在 App 首页点「复制配置」"
+                        }
+                    } label: {
+                        Label("从剪贴板导入配置", systemImage: "square.and.arrow.down")
+                    }
+                    if let syncMessage {
+                        Text(syncMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("同步")
+                } footer: {
+                    Text(Theme.sharedAvailable
+                         ? "已和 App 共享配置，App 内改完切回键盘即生效。"
+                         : "当前签名方式没有 App Group：在 App 首页点「复制配置」，再回到这里导入。")
                 }
 
                 Section {

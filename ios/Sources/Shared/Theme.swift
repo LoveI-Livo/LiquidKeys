@@ -133,8 +133,66 @@ enum Theme {
     static let appGroup = "group.com.liquidkeys.keyboard"
     static let suiteName = appGroup
 
+    /// App Group 是否真的可用。
+    /// 只有签名时带上了 `com.apple.security.application-groups` 授权，容器才会存在；
+    /// 免费证书 / 通配符企业证书通常会把这条授权剥掉，此时 App 与键盘只能各存各的。
+    static var sharedAvailable: Bool {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) != nil
+    }
+
     static var store: UserDefaults {
-        UserDefaults(suiteName: suiteName) ?? .standard
+        if sharedAvailable, let d = UserDefaults(suiteName: suiteName) { return d }
+        return .standard
+    }
+
+    /// 配置里用到的全部键，导出 / 导入时按这张表走。
+    static let allKeys: [String] = [
+        "tint", "blurIntensity", "cornerRadius", "keyLiquid", "flatKeys", "backgroundStyle",
+        "keySound", "haptic", "showEmojiRow", "keyHeight", "layoutMode", "showNumberRow",
+        "candidateFontSize", "floatingBar", "keyBubble", "barMic", "barEmoji", "barClipboard",
+        "barCollapse", "barSettings", "smartSpace", "fuzzyPinyin", "autoCapitalize",
+        "autoPunctuation", "numberPadNineStyle", "slideInputBoth", "nineSidebarNumber",
+        "splitKeyMode", "pinyinInField", "keyVolume", "hapticLevel", "doubleSpacePeriod",
+        "autoCorrect", "nextWordPredict", "voiceNoJump", "spaceVoice", "releaseSend",
+        "smartClean", "wechatVoice", "offlineVoice", "smartSpell", "miniProgram", "stickerPack",
+        "emojiSuggest", "kaomoji", "spellCheck", "livelyExpress", "askAI", "textPolish",
+        "layoutImage", "clipboardHistory", "offlineMode", "spellPlus", "traditional",
+        "oneHand", "aiBaseURL", "aiKey", "aiModel"
+    ]
+
+    /// 把当前配置打成一个可直接粘贴的字符串（binary plist + Base64）。
+    /// 给「App Group 被签名工具剥掉」的情况兜底：App 复制 → 键盘设置里导入。
+    static func exportPackage() -> String? {
+        let d = store
+        var dict: [String: Any] = [:]
+        for key in allKeys {
+            if let v = d.object(forKey: key) { dict[key] = v }
+        }
+        dict["configUpdatedAt"] = Date().timeIntervalSince1970
+        guard let data = try? PropertyListSerialization.data(fromPropertyList: dict,
+                                                             format: .binary,
+                                                             options: 0) else { return nil }
+        return data.base64EncodedString()
+    }
+
+    @discardableResult
+    static func importPackage(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let data = Data(base64Encoded: trimmed, options: .ignoreUnknownCharacters),
+              let obj = try? PropertyListSerialization.propertyList(from: data,
+                                                                    options: [],
+                                                                    format: nil),
+              let dict = obj as? [String: Any]
+        else { return false }
+        let d = store
+        var count = 0
+        for key in allKeys where dict[key] != nil {
+            d.set(dict[key], forKey: key)
+            count += 1
+        }
+        d.set(Date().timeIntervalSince1970, forKey: "configUpdatedAt")
+        d.synchronize()
+        return count > 0
     }
 
     static func load() -> Config {
@@ -267,6 +325,9 @@ enum Theme {
         d.set(c.aiBaseURL, forKey: "aiBaseURL")
         d.set(c.aiKey, forKey: "aiKey")
         d.set(c.aiModel, forKey: "aiModel")
+        d.set(Date().timeIntervalSince1970, forKey: "configUpdatedAt")
+        // 跨进程（App ↔ 键盘扩展）立即可见
+        d.synchronize()
     }
 
     // MARK: - 颜色

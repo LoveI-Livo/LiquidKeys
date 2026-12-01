@@ -625,7 +625,7 @@ final class KeyboardViewController: UIInputViewController {
             self.hidePanel(completion: { self.openQuickSettings() })
         }, onAirDrop: { [weak self] in
             guard let self else { return }
-            self.hidePanel(completion: { self.toast("隔空传送：在 LiquidKeys App 里打开「换机助手」扫码连接") })
+            self.hidePanel(completion: { self.shareCurrentText() })
         })
         showPanel(root)
     }
@@ -662,6 +662,22 @@ final class KeyboardViewController: UIInputViewController {
         mainStack.isHidden = false
         floatingBar.isHidden = !config.floatingBar
         completion?()
+    }
+
+    /// 隔空传送：把输入框内容或剪贴板文字交给系统分享面板
+    private func shareCurrentText() {
+        let text = contextBefore.isEmpty ? (UIPasteboard.general.string ?? "") : contextBefore
+        let payload = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !payload.isEmpty else {
+            toast("输入框和剪贴板都是空的，先输入或复制一段文字")
+            return
+        }
+        let vc = UIActivityViewController(activityItems: [payload], applicationActivities: nil)
+        vc.popoverPresentationController?.sourceView = view
+        vc.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX,
+                                                             y: view.bounds.maxY - 60,
+                                                             width: 1, height: 1)
+        present(vc, animated: true)
     }
 
     /// 边写边译：在键盘顶部插入一条翻译栏，键区保留，可以边打字边看译文
@@ -728,7 +744,8 @@ final class KeyboardViewController: UIInputViewController {
             })
 
         case .recorder:
-            toast("AI 录音笔请在 LiquidKeys App 内使用")
+            toggleDictation()
+            toast("AI 录音笔：说话内容直接上屏，再点一次麦克风结束")
 
         case .translate:
             openTranslatePanel()
@@ -775,7 +792,7 @@ final class KeyboardViewController: UIInputViewController {
             toast("单手模式：\(name)")
 
         case .miniProgram:
-            toast("小程序暂未开放")
+            toast("小程序需要微信客户端联动，键盘里可用「剪贴板」跨 App 粘贴")
         }
     }
 

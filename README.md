@@ -48,6 +48,7 @@ LiquidKeys 是一个实验性、可自用的第三方输入法工程，包含两
 - **可自定义**：背景风格、强调色、玻璃模糊强度、按键圆角/高度、按键音与音量、触感五档、深色模式。
 - **深度可配置的输入行为**：数字键盘样式（全键盘/九宫格）、上滑数字和符号、九宫格侧边栏、拼音分词键、拼音显示位置（输入框/候选栏）、双击空格句号、英文自动改正、输入后联想、模糊拼音。
 - **常用语与剪贴板**：键盘内双页签面板，常用语最多 50 条，剪贴板最近 30 条，支持插入 / 复制 / 删除。
+- **设置实时同步**：主 App 与键盘扩展通过 App Group 共享配置，App 里改完，切到其他 App 唤起键盘即生效；签名方式不支持 App Group 时，可在 App 首页复制配置、键盘设置里导入。
 - **键盘内三页定制工具栏**：第一页单手模式 / 小程序，第二页边写边译 / 排版成图 / 字体滤镜 / 键盘调节 / 文字整理 / 灵动表达 / 问 AI / 繁体输入，第三页语音转文字 / 表情 / 键盘选择 / 定制工具栏 / 剪贴板 / 常用语 / 手写找字 / AI 录音笔。
 - **边写边译**：键盘内语言横条（14 种目标语言），自动读取已输入内容或剪贴板文本，700ms 防抖自动翻译，译文一键插入。
 - **换机助手**：二维码承载基础设置、常用语与剪贴板，另一台设备扫码即导入。
@@ -85,7 +86,7 @@ Android 的 `InputMethodService` 可直接调用 `SpeechRecognizer` 录音，系
 
 ## 版本
 
-当前版本：**1.4.0**（版本号见根目录 [`VERSION`](VERSION) 文件；更新记录见 [`CHANGELOG.md`](CHANGELOG.md)）
+当前版本：**1.5.0**（版本号见根目录 [`VERSION`](VERSION) 文件；更新记录见 [`CHANGELOG.md`](CHANGELOG.md)）
 
 > 版本号在以下位置保持一致，发布新版本时请同步修改：
 > - `VERSION`（根目录）
@@ -95,14 +96,16 @@ Android 的 `InputMethodService` 可直接调用 `SpeechRecognizer` 录音，系
 
 ## 下载与安装
 
-所有产物都在 [Releases](https://github.com/LoveI-Livo/LiquidKeys/releases)：
+所有产物都在 [Releases v1.1.0](https://github.com/LoveI-Livo/LiquidKeys/releases/tag/v1.1.0)：
 
 | 文件 | 说明 | 能否直接安装 |
 |------|------|--------------|
-| `LiquidKeys-v1.4.0-ios-unsigned.ipa` | **iOS 未签名包**（4.6 MB，arm64，iOS 16+，含键盘扩展与图标） | ⚠️ 需自签后安装 |
-| `ios-source.zip` | **iOS 源码包**（XcodeGen 工程 + 文档） | — |
-| `LiquidKeys-v1.1.0-android-release.apk` | Android 正式包（4.6 MB，自签名，末次 Android 构建） | ✅ 下载即可装 |
+| `LiquidKeys-v1.1.0-android-release.apk` | Android 正式包（4.6 MB，自签名） | ✅ 下载即可装 |
 | `LiquidKeys-v1.1.0-android-debug.apk` | Android 调试包 | ✅ 可装 |
+| `LiquidKeys-v1.1.0-ios-unsigned.ipa` | **iOS 未签名包**（3.8 MB，arm64，含键盘扩展与图标） | ⚠️ 需自签后安装 |
+| `LiquidKeys-v1.1.0-source.zip` | **全量源码**（iOS + Android + 文档） | — |
+| `LiquidKeys-v1.1.0-ios-source.zip` | **iOS 源码单独包** | — |
+| `LiquidKeys-v1.1.0-android-source.zip` | **Android 源码单独包** | — |
 
 ### Android 安装
 
@@ -116,7 +119,7 @@ Android 的 `InputMethodService` 可直接调用 `SpeechRecognizer` 录音，系
 
 **iOS 没有「下载即装」的安装包。** Apple 要求每个应用必须用开发者证书签名并与设备绑定，本项目作为个人开源项目无法提供通用签名。
 
-仓库已提供由 GitHub Actions 在 macOS 上真实编译产出的未签名包 [`LiquidKeys-v1.4.0-ios-unsigned.ipa`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.4.0/LiquidKeys-v1.4.0-ios-unsigned.ipa)（arm64，主 App + 键盘扩展，最低 iOS 16.0）。你只需用自己的 Apple ID 给它签一次名，即可装上 iPhone。
+仓库已提供由 GitHub Actions 在 macOS 上真实编译产出的未签名包 [`LiquidKeys-v1.1.0-ios-unsigned.ipa`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.1.0/LiquidKeys-v1.1.0-ios-unsigned.ipa)（arm64，主 App + 键盘扩展，最低 iOS 16.0）。你只需用自己的 Apple ID 给它签一次名，即可装上 iPhone。
 
 详细步骤见 **[docs/IPA-INSTALL.md](docs/IPA-INSTALL.md)**；构建环境问题见 **[docs/IOS-BUILD-TROUBLESHOOTING.md](docs/IOS-BUILD-TROUBLESHOOTING.md)**；也可用根目录 `codemagic.yaml` 在 Codemagic 上云端构建。
 
@@ -131,6 +134,8 @@ Android 的 `InputMethodService` 可直接调用 `SpeechRecognizer` 录音，系
 > iOS 17 无法使用 TrollStore 永久安装（仅支持 14.0–16.6.1 及部分 17.0 beta）。市面上「免签安装」「描述文件装 App」均为骗局或不稳定方案。
 
 安装后在 **设置 → 通用 → 键盘 → 键盘** 中添加 LiquidKeys，并开启「允许完全访问」。
+
+> **关于设置同步**：LiquidKeys 用 App Group `group.com.liquidkeys.keyboard` 让主 App 和键盘共享设置。免费 Apple ID 与通配符企业证书通常不带这项授权，此时 App 首页的同步条会变成橙色：点「复制配置」，再进键盘「定制工具栏 › 同步 › 从剪贴板导入配置」，一次性把全部设置同步过去。带 App Group 的证书（付费开发者账号、TrollStore）则改完即生效。
 
 ## 版本更新记录与检测更新
 

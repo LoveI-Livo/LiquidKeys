@@ -133,6 +133,7 @@ struct FloatingTabBar: View {
 struct HomeView: View {
     @Binding var tab: AppTab
     @ObservedObject private var store = SettingsStore.shared
+    @State private var copiedConfig = false
 
     private var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.0"
@@ -146,6 +147,8 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     header
+
+                    syncBanner
 
                     sectionLabel("功能")
                     LazyVGrid(columns: columns, spacing: 10) {
@@ -224,6 +227,49 @@ struct HomeView: View {
             Spacer()
         }
         .padding(.vertical, 6)
+    }
+
+    /// App 与键盘的设置同步状态。App Group 可用时是实时的；
+    /// 被签名工具剥掉时退化成「复制配置 → 键盘设置里导入」。
+    private var syncBanner: some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(Theme.sharedAvailable ? WX.green : Color.orange)
+                .frame(width: 7, height: 7)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Theme.sharedAvailable ? "键盘配置实时同步" : "键盘未共享配置")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(.white)
+                Text(Theme.sharedAvailable
+                     ? "在这里改完，切到其他 App 唤起键盘就是新设置"
+                     : "当前签名未开启 App Group，复制后到键盘「定制工具栏 › 同步」导入")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(WX.sub)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 6)
+
+            Button {
+                guard let s = Theme.exportPackage() else { return }
+                UIPasteboard.general.string = s
+                copiedConfig = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { copiedConfig = false }
+            } label: {
+                Text(copiedConfig ? "已复制" : "复制配置")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 11)
+                    .frame(height: 27)
+                    .background(copiedConfig ? WX.greenDeep : WX.green, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 11)
+        .background(WX.card, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
     }
 
     private func sectionLabel(_ s: String) -> some View {
