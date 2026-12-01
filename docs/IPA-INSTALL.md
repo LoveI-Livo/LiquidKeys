@@ -1,6 +1,6 @@
 # iOS 安装指南 · 如何把 LiquidKeys 装到 iPhone
 
-> 适用版本：LiquidKeys v1.0.1　目标系统：iOS 16 及以上
+> 适用版本：LiquidKeys v1.0.2　目标系统：iOS 16 及以上
 > 最后更新：2026-11-30
 
 ---
@@ -19,7 +19,7 @@
 
 | 产物 | 说明 | 能不能直接装 |
 |------|------|--------------|
-| [`LiquidKeys-v1.0.1-ios-unsigned.ipa`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.0.1/LiquidKeys-v1.0.1-ios-unsigned.ipa) | GitHub Actions 在 macos-15-intel 上**真实编译产出**，3.8 MB，arm64，含键盘扩展与图标 | ❌ 需自己签名后才能装 |
+| [`LiquidKeys-v1.0.2-ios-unsigned.ipa`](https://github.com/LoveI-Livo/LiquidKeys/releases/download/v1.0.2/LiquidKeys-v1.0.2-ios-unsigned.ipa) | GitHub Actions 在 macos-15-intel 上**真实编译产出**，3.8 MB，arm64，含键盘扩展与图标 | ❌ 需自己签名后才能装 |
 | 完整 iOS 源码 | `ios/` 目录，Swift + XcodeGen 工程 | ❌ 需自己编译签名 |
 | 源码压缩包 | Release 里的 `*-ios-source.zip` | ❌ 同上 |
 
