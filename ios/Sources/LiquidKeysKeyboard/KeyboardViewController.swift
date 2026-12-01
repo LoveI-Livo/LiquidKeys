@@ -640,7 +640,7 @@ final class KeyboardViewController: UIInputViewController {
             showEmoji()
 
         case .layout:
-            chooseLayout()
+            openKeyboardSwitcher()
 
         case .toolbar:
             openQuickSettings()
